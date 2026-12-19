@@ -1,18 +1,8 @@
 ﻿import "dotenv/config";
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import express from "express";
+import config from "./app/config/index.js";
+import app from "./app.js";
 
-const app = express();
-const PORT = Number(process.env.PORT) || 5000;
-
-app.use(cors({ origin: true, credentials: true }));
-app.use(express.json());
-app.use(cookieParser());
-
-app.get("/health", (_req, res) => {
-	res.json({ ok: true, service: "wear_house_backend" });
-});
+const PORT = config.port;
 
 app.listen(PORT, () => {
 	console.log(`Server running on http://localhost:${PORT}`);
