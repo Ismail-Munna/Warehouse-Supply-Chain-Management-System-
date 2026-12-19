@@ -4,6 +4,7 @@ import express, {
 	type Application,
 	type Request,
 	type Response,
+	Router,
 } from "express";
 import httpStatus from "http-status";
 import config from "./app/config/index.js";
@@ -24,14 +25,17 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(cookieParser());
 
-app.use("/api/v1/auth", AuthRoutes);
-
-app.get("/health", (_req: Request, res: Response) => {
+const v1Router = Router();
+v1Router.get("/", (_req: Request, res: Response) => {
 	res.status(httpStatus.OK).json({
-		ok: true,
+		success: true,
+		version: "v1",
 		service: "wear_house_backend",
 	});
 });
+v1Router.use("/auth", AuthRoutes);
+
+app.use("/api/v1", v1Router);
 
 app.get("/", (_req: Request, res: Response) => {
 	res.status(httpStatus.OK).json({
