@@ -11,6 +11,12 @@ import config from "./app/config/index.js";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler.js";
 import { notFound } from "./app/middleware/notFound.js";
 import { AuthRoutes } from "./app/module/auth/auth.route.js";
+import { CategoryRoutes } from "./app/module/category/category.route.js";
+import { CompanyRoutes } from "./app/module/company/company.route.js";
+import { LocationRoutes } from "./app/module/location/location.route.js";
+import { UnitRoutes } from "./app/module/unit/unit.route.js";
+import { UsersRoutes } from "./app/module/users/users.route.js";
+import { WarehouseRoutes } from "./app/module/warehouse/warehouse.route.js";
 
 const app: Application = express();
 
@@ -34,6 +40,12 @@ v1Router.get("/", (_req: Request, res: Response) => {
 	});
 });
 v1Router.use("/auth", AuthRoutes);
+v1Router.use("/users", UsersRoutes);
+v1Router.use("/company", CompanyRoutes);
+v1Router.use("/warehouses", WarehouseRoutes);
+v1Router.use("/locations", LocationRoutes);
+v1Router.use("/categories", CategoryRoutes);
+v1Router.use("/units", UnitRoutes);
 
 app.use("/api/v1", v1Router);
 

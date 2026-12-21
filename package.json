@@ -12,7 +12,8 @@
     "build": "prisma generate && tsup",
     "start": "node dist/server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "test:openrouter": "tsx src/scripts/testOpenRouter.ts"
+    "test:openrouter": "tsx src/scripts/testOpenRouter.ts",
+    "seed:admin": "tsx src/scripts/seedAdmin.ts"
   },
   "prisma": {
     "schema": "prisma/schema"
