@@ -1,0 +1,33 @@
+// Created with the shipment at dispatch. Payments cannot exceed totalAmount -
+// paidAmount. Voided when the order is returned; refundRequired flags money
+// already paid for manual refund.
+model Invoice {
+  id             String        @id @default(uuid())
+  invoiceNumber  String        @unique @db.VarChar(100)
+  salesOrderId   String        @unique
+  shipmentId     String?       @unique
+  customerId     String
+  status         InvoiceStatus @default(UNPAID)
+  subtotal       Decimal       @db.Decimal(14, 2)
+  discountAmount Decimal       @default(0) @db.Decimal(14, 2)
+  taxAmount      Decimal       @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal       @db.Decimal(14, 2)
+  paidAmount     Decimal       @default(0) @db.Decimal(14, 2)
+  refundRequired Boolean       @default(false)
+  voidReason     String?       @db.Text
+  issuedAt       DateTime      @default(now()) @db.Timestamptz(3)
+  dueDate        DateTime?     @db.Date
+  voidedAt       DateTime?     @db.Timestamptz(3)
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  shipment   Shipment?  @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  payments Payment[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([customerId, status])
+  @@index([status])
+}

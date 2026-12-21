@@ -6,5 +6,5 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
-  extensions = [vector]
+  extensions = [vector, prisma_postgres]
 }

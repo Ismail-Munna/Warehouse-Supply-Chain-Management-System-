@@ -1,0 +1,29 @@
+// Created only against a SENT or PARTIALLY_RECEIVED PO. If any item is damaged
+// or short, requiresReview is true and the Warehouse Manager reviews the GRN.
+model GRN {
+  id              String    @id @default(uuid())
+  grnNumber       String    @unique @db.VarChar(100)
+  purchaseOrderId String
+  warehouseId     String
+  status          GRNStatus @default(SUBMITTED)
+  requiresReview  Boolean   @default(false)
+  reviewNote      String?   @db.Text
+  reviewedById    String?
+  reviewedAt      DateTime? @db.Timestamptz(3)
+  photos          String[]  @default([])
+  createdById     String
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  createdBy     User          @relation("GRNCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy    User?         @relation("GRNReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  items GRNItem[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([purchaseOrderId])
+  @@index([warehouseId])
+  @@index([status])
+}

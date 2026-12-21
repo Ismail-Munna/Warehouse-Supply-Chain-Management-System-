@@ -1,0 +1,20 @@
+// Manual payment recording (cash, bank transfer, mobile banking).
+// idempotencyKey guards duplicate request retries; amount must not exceed the
+// invoice outstanding balance (service check inside transaction).
+model Payment {
+  id             String        @id @default(uuid())
+  invoiceId      String
+  amount         Decimal       @db.Decimal(12, 2)
+  method         PaymentMethod
+  reference      String?       @db.VarChar(255)
+  notes          String?       @db.Text
+  idempotencyKey String?       @unique @db.VarChar(255)
+  recordedById   String
+  paidAt         DateTime      @default(now()) @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recordedBy User    @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+}

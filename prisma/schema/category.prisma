@@ -1,0 +1,11 @@
+model Category {
+  id          String  @id @default(uuid())
+  name        String  @unique @db.VarChar(150)
+  description String? @db.Text
+  isActive    Boolean @default(true)
+
+  products Product[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}

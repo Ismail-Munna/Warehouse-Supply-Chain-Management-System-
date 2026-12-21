@@ -1,0 +1,15 @@
+// Audit trail of shipment transitions. idempotencyKey guards duplicate retries
+// of the same status request (e.g. double-tapped DELIVERED or dispatch).
+model ShipmentStatusHistory {
+  id             String         @id @default(uuid())
+  shipmentId     String
+  status         ShipmentStatus
+  changedById    String?
+  note           String?        @db.Text
+  idempotencyKey String?        @unique @db.VarChar(255)
+  shipment       Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+  changedBy      User?          @relation(fields: [changedById], references: [id], onDelete: Restrict)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([shipmentId, createdAt])
+}

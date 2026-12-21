@@ -1,0 +1,25 @@
+model Warehouse {
+  id       String  @id @default(uuid())
+  name     String  @db.VarChar(255)
+  code     String  @unique @db.VarChar(50)
+  address  String? @db.Text
+  city     String? @db.VarChar(100)
+  phone    String? @db.VarChar(30)
+  isActive Boolean @default(true)
+
+  userAssignments UserWarehouse[]
+  locations       Location[]
+  reorderLevels   ReorderLevel[]
+  inventories     Inventory[]
+  stockMovements  StockMovement[]
+  purchaseOrders  PurchaseOrder[]
+  grns            GRN[]
+  transfersOut    Transfer[]      @relation("TransferSourceWarehouse")
+  transfersIn     Transfer[]      @relation("TransferDestinationWarehouse")
+  salesOrders     SalesOrder[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([isActive])
+}

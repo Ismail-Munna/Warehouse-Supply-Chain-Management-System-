@@ -4,3 +4,5 @@ dist
 .env.*
 !.env.example
 *.log
+AGENTS.md
+SETUP_TASK_STEPS.md

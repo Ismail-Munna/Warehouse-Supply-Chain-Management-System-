@@ -1,0 +1,20 @@
+// Batch identity is unique per product. FEFO picking orders by expiryDate;
+// batches within 30 days of expiry trigger alerts and expired ones cannot be sold.
+model Batch {
+  id              String    @id @default(uuid())
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  batchNumber     String    @db.VarChar(100)
+  manufactureDate DateTime? @db.Date
+  expiryDate      DateTime? @db.Date
+
+  inventories    Inventory[]
+  stockMovements StockMovement[]
+  grnItems       GRNItem[]
+  transferItems  TransferItem[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([productId, batchNumber])
+  @@index([productId, expiryDate])
+}

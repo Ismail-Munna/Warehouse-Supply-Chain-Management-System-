@@ -1,0 +1,48 @@
+// Identity lives on User for every role. Staff and driver fields are nullable
+// because suppliers and customers use their own profile tables.
+// Invitation links, password-reset codes and refresh sessions live in Redis.
+model User {
+  id           String     @id @default(uuid())
+  name         String     @db.VarChar(255)
+  email        String     @unique @db.VarChar(255)
+  passwordHash String?
+  profileImage String?
+  role         UserRole
+  status       UserStatus @default(INVITED)
+
+  phone         String? @db.VarChar(30)
+  employeeCode  String? @unique @db.VarChar(50)
+  vehicleNumber String? @db.VarChar(50)
+  licenceNumber String? @db.VarChar(100)
+
+  warehouses UserWarehouse[]
+  supplier   Supplier?
+  customer   Customer?
+
+  stockMovements         StockMovement[]
+  createdPurchaseOrders  PurchaseOrder[]         @relation("PurchaseOrderCreatedBy")
+  approvedPurchaseOrders PurchaseOrder[]         @relation("PurchaseOrderApprovedBy")
+  ratedPurchaseOrders    PurchaseOrder[]         @relation("PurchaseOrderRatedBy")
+  receivedGrns           GRN[]                   @relation("GRNCreatedBy")
+  reviewedGrns           GRN[]                   @relation("GRNReviewedBy")
+  putawayGrnItems        GRNItem[]
+  requestedTransfers     Transfer[]              @relation("TransferRequestedBy")
+  approvedTransfers      Transfer[]              @relation("TransferApprovedBy")
+  rejectedTransfers      Transfer[]              @relation("TransferRejectedBy")
+  cancelledTransfers     Transfer[]              @relation("TransferCancelledBy")
+  createdSalesOrders     SalesOrder[]            @relation("SalesOrderCreatedBy")
+  confirmedSalesOrders   SalesOrder[]            @relation("SalesOrderConfirmedBy")
+  cancelledSalesOrders   SalesOrder[]            @relation("SalesOrderCancelledBy")
+  shipmentsAsDriver      Shipment[]              @relation("ShipmentDriver")
+  checkedReturns         Shipment[]              @relation("ShipmentReturnCheckedBy")
+  shipmentStatusChanges  ShipmentStatusHistory[]
+  recordedPayments       Payment[]
+  notifications          Notification[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([role])
+  @@index([status])
+  @@index([createdAt])
+}

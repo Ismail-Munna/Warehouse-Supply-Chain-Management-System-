@@ -39,7 +39,11 @@ export const globalErrorHandler = (
 			message: issue.message,
 		}));
 	} else if (err instanceof Error) {
-		if (err.name === "JsonWebTokenError") {
+		if (err.name === "MulterError") {
+			statusCode = httpStatus.BAD_REQUEST;
+			message = err.message || "Invalid file upload";
+			errorSources = [{ path: "file", message }];
+		} else if (err.name === "JsonWebTokenError") {
 			statusCode = httpStatus.UNAUTHORIZED;
 			message = "Invalid authentication token";
 			errorSources = [{ path: "authorization", message }];
