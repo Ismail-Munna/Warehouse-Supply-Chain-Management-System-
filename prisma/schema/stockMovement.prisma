@@ -1,0 +1,31 @@
+// Permanent audit trail. Every stock change writes one row inside the same
+// transaction as the Inventory update. quantity is always positive; type
+// determines direction. referenceType/referenceId point to the source document
+// (PURCHASE_ORDER, GRN, TRANSFER, SALES_ORDER, SHIPMENT, ADJUSTMENT, ...).
+model StockMovement {
+  id              String       @id @default(uuid())
+  type            MovementType
+  productId       String
+  batchId         String?
+  warehouseId     String
+  locationId      String
+  quantity        Int
+  referenceType   String?      @db.VarChar(50)
+  referenceId     String?
+  referenceNumber String?      @db.VarChar(100)
+  reason          String?      @db.Text
+  note            String?      @db.Text
+  createdById     String
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  batch     Batch?    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location  Location  @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  createdBy User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([warehouseId, productId, createdAt])
+  @@index([referenceType, referenceId])
+  @@index([type])
+}

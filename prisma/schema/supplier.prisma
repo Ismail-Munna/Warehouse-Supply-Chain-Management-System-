@@ -1,0 +1,21 @@
+model Supplier {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  companyName   String   @db.VarChar(255)
+  contactPerson String?  @db.VarChar(255)
+  phone         String?  @db.VarChar(30)
+  address       String?  @db.Text
+  paymentTerms  String?  @db.VarChar(255)
+  averageRating Decimal? @default(0) @db.Decimal(3, 2)
+  isActive      Boolean  @default(true)
+
+  products       SupplierProduct[]
+  purchaseOrders PurchaseOrder[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([companyName])
+  @@index([isActive])
+}

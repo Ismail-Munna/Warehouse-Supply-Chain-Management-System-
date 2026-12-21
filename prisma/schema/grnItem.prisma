@@ -1,0 +1,33 @@
+// One row represents accepted/damaged/short quantities for a product+batch.
+// Accepted goods become available on GRN submission but cannot be picked until
+// putaway confirms a BIN (locationId + putawayById + putawayAt). To split an
+// item across multiple bins, create one row per bin.
+model GRNItem {
+  id                  String    @id @default(uuid())
+  grnId               String
+  purchaseOrderItemId String
+  productId           String
+  acceptedQuantity    Int       @default(0)
+  damagedQuantity     Int       @default(0)
+  shortQuantity       Int       @default(0)
+  batchId             String?
+  batchNumber         String?   @db.VarChar(100)
+  expiryDate          DateTime? @db.Date
+  locationId          String?
+  putawayById         String?
+  putawayAt           DateTime? @db.Timestamptz(3)
+
+  grn               GRN               @relation(fields: [grnId], references: [id], onDelete: Restrict)
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+  product           Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  batch             Batch?            @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  location          Location?         @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  putawayBy         User?             @relation(fields: [putawayById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([grnId])
+  @@index([purchaseOrderItemId])
+  @@index([locationId])
+}

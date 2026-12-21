@@ -1,0 +1,26 @@
+// Reserves a quantity of one Inventory row for either a sales order item or a
+// transfer item (exactly one of the two must be set, enforced in services).
+// Reservation is all-or-nothing inside one transaction with row locking.
+// Adjustment below reserved quantity sets flagged = true for affected orders.
+model StockReservation {
+  id               String            @id @default(uuid())
+  inventoryId      String
+  quantity         Int
+  salesOrderItemId String?
+  transferItemId   String?
+  status           ReservationStatus @default(ACTIVE)
+  flagged          Boolean           @default(false)
+  flagReason       String?           @db.Text
+  releasedAt       DateTime?         @db.Timestamptz(3)
+  fulfilledAt      DateTime?         @db.Timestamptz(3)
+
+  inventory      Inventory       @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  salesOrderItem SalesOrderItem? @relation(fields: [salesOrderItemId], references: [id], onDelete: Restrict)
+  transferItem   TransferItem?   @relation(fields: [transferItemId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([inventoryId, status])
+  @@index([salesOrderItemId])
+  @@index([transferItemId])
+}

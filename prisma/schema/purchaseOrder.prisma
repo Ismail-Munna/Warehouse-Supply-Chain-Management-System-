@@ -1,0 +1,44 @@
+// createdById and approvedById must differ (nobody approves their own PO).
+// Supplier rating is stored on the PO itself: one rating row per PO is
+// inherent, and it can only be set after the PO is CLOSED.
+model PurchaseOrder {
+  id                    String              @id @default(uuid())
+  poNumber              String              @unique @db.VarChar(100)
+  supplierId            String
+  warehouseId           String
+  status                PurchaseOrderStatus @default(DRAFT)
+  expectedDate          DateTime?           @db.Date
+  confirmedDeliveryDate DateTime?           @db.Date
+  totalAmount           Decimal             @default(0) @db.Decimal(14, 2)
+  notes                 String?             @db.Text
+  rejectionReason       String?             @db.Text
+  cancellationReason    String?             @db.Text
+  closeReason           String?             @db.Text
+  createdById           String
+  approvedById          String?
+  approvedAt            DateTime?           @db.Timestamptz(3)
+  sentAt                DateTime?           @db.Timestamptz(3)
+  closedAt              DateTime?           @db.Timestamptz(3)
+  cancelledAt           DateTime?           @db.Timestamptz(3)
+  supplierRating        Int?
+  supplierRatingComment String?             @db.Text
+  ratedById             String?
+  ratedAt               DateTime?           @db.Timestamptz(3)
+  version               Int                 @default(0)
+
+  supplier   Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  warehouse  Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  createdBy  User      @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy User?     @relation("PurchaseOrderApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  ratedBy    User?     @relation("PurchaseOrderRatedBy", fields: [ratedById], references: [id], onDelete: Restrict)
+
+  items PurchaseOrderItem[]
+  grns  GRN[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([supplierId, status])
+  @@index([warehouseId, status])
+  @@index([status])
+}

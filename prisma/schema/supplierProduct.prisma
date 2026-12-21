@@ -1,0 +1,17 @@
+// Links a supplier to the products they supply with agreed price and lead time.
+model SupplierProduct {
+  id           String   @id @default(uuid())
+  supplierId   String
+  productId    String
+  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  unitPrice    Decimal  @db.Decimal(12, 2)
+  leadTimeDays Int
+  isActive     Boolean  @default(true)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([supplierId, productId])
+  @@index([productId])
+}

@@ -1,0 +1,36 @@
+// One shipment per sales order. Challan and invoice are created at dispatch
+// (challanNumber here, Invoice row linked 1:1). Return quantities are stored
+// on SalesOrderItem. Every status change appends to ShipmentStatusHistory.
+model Shipment {
+  id                String         @id @default(uuid())
+  shipmentNumber    String         @unique @db.VarChar(100)
+  challanNumber     String?        @unique @db.VarChar(100)
+  salesOrderId      String         @unique
+  driverId          String?
+  status            ShipmentStatus @default(PACKED)
+  proofType         ProofType?
+  proofUrl          String?
+  receivedByName    String?        @db.VarChar(255)
+  failureReason     String?        @db.Text
+  rescheduledFor    DateTime?      @db.Timestamptz(3)
+  rescheduleCount   Int            @default(0)
+  dispatchedAt      DateTime?      @db.Timestamptz(3)
+  deliveredAt       DateTime?      @db.Timestamptz(3)
+  returnedAt        DateTime?      @db.Timestamptz(3)
+  returnCheckedById String?
+  returnNote        String?        @db.Text
+  version           Int            @default(0)
+
+  salesOrder      SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  driver          User?      @relation("ShipmentDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  returnCheckedBy User?      @relation("ShipmentReturnCheckedBy", fields: [returnCheckedById], references: [id], onDelete: Restrict)
+
+  statusHistory ShipmentStatusHistory[]
+  invoice       Invoice?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([driverId, status])
+  @@index([status])
+}

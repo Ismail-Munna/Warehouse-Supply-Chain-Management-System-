@@ -1,0 +1,37 @@
+// sourceWarehouseId and destinationWarehouseId must differ (service check).
+// Approval reserves stock at the source; dispatch removes it from the source;
+// receipt adds it to the destination and records any differences.
+model Transfer {
+  id                     String         @id @default(uuid())
+  transferNumber         String         @unique @db.VarChar(100)
+  sourceWarehouseId      String
+  destinationWarehouseId String
+  status                 TransferStatus @default(REQUESTED)
+  notes                  String?        @db.Text
+  rejectionReason        String?        @db.Text
+  cancellationReason     String?        @db.Text
+  requestedById          String
+  approvedById           String?
+  rejectedById           String?
+  cancelledById          String?
+  approvedAt             DateTime?      @db.Timestamptz(3)
+  dispatchedAt           DateTime?      @db.Timestamptz(3)
+  receivedAt             DateTime?      @db.Timestamptz(3)
+  version                Int            @default(0)
+
+  sourceWarehouse      Warehouse @relation("TransferSourceWarehouse", fields: [sourceWarehouseId], references: [id], onDelete: Restrict)
+  destinationWarehouse Warehouse @relation("TransferDestinationWarehouse", fields: [destinationWarehouseId], references: [id], onDelete: Restrict)
+  requestedBy          User      @relation("TransferRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy           User?     @relation("TransferApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  rejectedBy           User?     @relation("TransferRejectedBy", fields: [rejectedById], references: [id], onDelete: Restrict)
+  cancelledBy          User?     @relation("TransferCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+
+  items TransferItem[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([status])
+  @@index([sourceWarehouseId])
+  @@index([destinationWarehouseId])
+}

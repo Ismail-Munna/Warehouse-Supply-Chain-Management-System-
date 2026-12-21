@@ -1,0 +1,20 @@
+model Customer {
+  id                String  @id @default(uuid())
+  userId            String  @unique
+  user              User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  name              String  @db.VarChar(255)
+  contactPerson     String? @db.VarChar(255)
+  phone             String? @db.VarChar(30)
+  billingAddress    String? @db.Text
+  deliveryAddresses Json?
+  isActive          Boolean @default(true)
+
+  salesOrders SalesOrder[]
+  invoices    Invoice[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([name])
+  @@index([isActive])
+}

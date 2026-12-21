@@ -1,0 +1,20 @@
+// acceptedQuantity is the cumulative accepted quantity across all GRNs for
+// this PO item. Services must keep it <= quantity inside a transaction.
+model PurchaseOrderItem {
+  id               String  @id @default(uuid())
+  purchaseOrderId  String
+  productId        String
+  quantity         Int
+  unitPrice        Decimal @db.Decimal(12, 2)
+  acceptedQuantity Int     @default(0)
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  grnItems      GRNItem[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([purchaseOrderId, productId])
+  @@index([productId])
+}

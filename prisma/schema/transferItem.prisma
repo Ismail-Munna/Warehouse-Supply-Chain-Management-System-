@@ -1,0 +1,22 @@
+model TransferItem {
+  id               String  @id @default(uuid())
+  transferId       String
+  productId        String
+  batchId          String?
+  quantity         Int
+  receivedQuantity Int?
+  damagedQuantity  Int     @default(0)
+  differenceReason String? @db.Text
+
+  transfer Transfer @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  batch    Batch?   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  reservations StockReservation[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([transferId])
+  @@index([productId])
+}
