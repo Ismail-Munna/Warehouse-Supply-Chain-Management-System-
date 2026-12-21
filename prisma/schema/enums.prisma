@@ -109,6 +109,15 @@ enum PaymentMethod {
   CASH
   BANK_TRANSFER
   MOBILE_BANKING
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
 }
 
 enum NotificationType {

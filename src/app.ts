@@ -21,6 +21,7 @@ import { InventoryRoutes } from "./app/module/inventory/inventory.route.js";
 import { InvoiceRoutes } from "./app/module/invoices/invoice.route.js";
 import { LocationRoutes } from "./app/module/location/location.route.js";
 import { NotificationRoutes } from "./app/module/notifications/notification.route.js";
+import { PaymentRoutes } from "./app/module/payments/payment.route.js";
 import { ProductRoutes } from "./app/module/products/product.route.js";
 import { PurchaseOrderRoutes } from "./app/module/purchase-orders/purchaseOrder.route.js";
 import { ReportRoutes } from "./app/module/reports/report.route.js";
@@ -42,7 +43,13 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(
+	express.json({
+		verify: (req, _res, buf) => {
+			(req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+		},
+	}),
+);
 app.use(cookieParser());
 
 const v1Router = Router();
@@ -70,6 +77,7 @@ v1Router.use("/customers", CustomerRoutes);
 v1Router.use("/sales-orders", SalesOrderRoutes);
 v1Router.use("/shipments", ShipmentRoutes);
 v1Router.use("/invoices", InvoiceRoutes);
+v1Router.use("/payments", PaymentRoutes);
 v1Router.use("/notifications", NotificationRoutes);
 v1Router.use("/dashboard", DashboardRoutes);
 v1Router.use("/reports", ReportRoutes);
