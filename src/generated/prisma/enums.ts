@@ -118,7 +118,8 @@ export const ShipmentStatus = {
   OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
   DELIVERED: 'DELIVERED',
   FAILED: 'FAILED',
-  RETURNED: 'RETURNED'
+  RETURNED: 'RETURNED',
+  CANCELLED: 'CANCELLED'
 } as const
 
 export type ShipmentStatus = (typeof ShipmentStatus)[keyof typeof ShipmentStatus]
