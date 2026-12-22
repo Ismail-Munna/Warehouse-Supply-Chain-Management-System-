@@ -13,8 +13,12 @@ const main = async () => {
 	try {
 		await prisma.$connect();
 		console.log("Connected to the database successfully.");
-		await redisClient.connect();
-		console.log("Redis connected successfully.");
+		try {
+                    await redisClient.connect();
+                    console.log("Redis connected successfully.");
+            } catch (redisError) {
+                    console.warn("Redis initial connect failed, continuing without Redis:", redisError);
+            }
 
 		const server = createServer(app);
 		initSocket(server);
@@ -31,3 +35,4 @@ const main = async () => {
 };
 
 main();
+
