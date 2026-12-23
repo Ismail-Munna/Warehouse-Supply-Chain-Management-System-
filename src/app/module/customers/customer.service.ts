@@ -138,11 +138,14 @@ const createCustomer = async (payload: CreateCustomerInput) => {
 		select: { id: true, name: true, email: true },
 	});
 
-	const invitation = await createInvitation({
-		id: created.id,
-		name: created.name,
-		email: created.email,
-	});
+	const invitation = await createInvitation(
+		{
+			id: created.id,
+			name: created.name,
+			email: created.email,
+		},
+		{ throwOnEmailError: false },
+	);
 
 	const customer = await prisma.customer.findUnique({
 		where: { userId: created.id },
@@ -151,6 +154,59 @@ const createCustomer = async (payload: CreateCustomerInput) => {
 
 	return {
 		customer,
+		emailSent: invitation.emailSent,
+		emailDeliveryStatus: invitation.emailDeliveryStatus,
+		emailMode: invitation.emailMode,
+		...(invitation.emailMessageId
+			? { emailMessageId: invitation.emailMessageId }
+			: {}),
+		...(invitation.emailError ? { emailError: invitation.emailError } : {}),
+		...(invitation.emailErrorCode
+			? { emailErrorCode: invitation.emailErrorCode }
+			: {}),
+		...devInvitationFields(invitation),
+	};
+};
+
+const resendInvite = async (id: string) => {
+	const existing = await prisma.customer.findUnique({
+		where: { id },
+		include: { user: true },
+	});
+
+	if (!existing) {
+		throw new AppError(httpStatus.NOT_FOUND, "Customer not found");
+	}
+
+	if (existing.user.status !== UserStatus.INVITED) {
+		throw new AppError(
+			httpStatus.BAD_REQUEST,
+			"Invitations can only be resent to invited customers",
+		);
+	}
+
+	const invitation = await createInvitation(
+		{
+			id: existing.user.id,
+			name: existing.user.name,
+			email: existing.user.email,
+		},
+		{ throwOnEmailError: true },
+	);
+
+	const customer = await prisma.customer.findUnique({
+		where: { id },
+		include: customerInclude,
+	});
+
+	return {
+		customer,
+		emailSent: invitation.emailSent,
+		emailDeliveryStatus: invitation.emailDeliveryStatus,
+		emailMode: invitation.emailMode,
+		...(invitation.emailMessageId
+			? { emailMessageId: invitation.emailMessageId }
+			: {}),
 		...devInvitationFields(invitation),
 	};
 };
@@ -219,5 +275,6 @@ export const customerService = {
 	listCustomers,
 	getCustomerById,
 	createCustomer,
+	resendInvite,
 	updateCustomer,
 };

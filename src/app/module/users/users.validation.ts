@@ -22,6 +22,17 @@ const listUsersSchema = z.object({
 	}),
 });
 
+const listDriversSchema = z.object({
+	query: z.object({
+		page: z.coerce.number().int().positive().optional(),
+		limit: z.coerce.number().int().positive().max(100).optional(),
+		searchTerm: z.string().trim().min(1).optional(),
+		warehouseId: z.string().uuid("Invalid warehouse id").optional(),
+		sortBy: z.enum(["name", "createdAt"]).optional(),
+		sortOrder: z.enum(["asc", "desc"]).optional(),
+	}),
+});
+
 const createUserSchema = z.object({
 	body: z.object({
 		name: z.string().trim().min(1, "Name is required").max(255),
@@ -107,6 +118,7 @@ const userIdSchema = z.object({
 
 export const usersValidation = {
 	listUsersSchema,
+	listDriversSchema,
 	createUserSchema,
 	updateUserSchema,
 	updateUserStatusSchema,
@@ -115,6 +127,7 @@ export const usersValidation = {
 };
 
 export type ListUsersQuery = z.infer<typeof listUsersSchema>["query"];
+export type ListDriversQuery = z.infer<typeof listDriversSchema>["query"];
 export type CreateUserInput = z.infer<typeof createUserSchema>["body"];
 export type UpdateUserInput = z.infer<typeof updateUserSchema>["body"];
 export type UpdateUserStatusInput = z.infer<

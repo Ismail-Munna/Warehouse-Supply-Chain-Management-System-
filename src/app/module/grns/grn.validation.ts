@@ -17,6 +17,7 @@ const grnItemSchema = z.object({
 	batchNumber: z.string().trim().min(1).max(100).nullable().optional(),
 	manufactureDate: dateOnlySchema.nullable().optional(),
 	expiryDate: dateOnlySchema.nullable().optional(),
+	locationId: uuidParam("location").nullable().optional(),
 });
 
 const createGrnSchema = z.object({

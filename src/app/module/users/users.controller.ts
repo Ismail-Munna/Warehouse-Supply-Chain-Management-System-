@@ -5,7 +5,7 @@ import { requireUser } from "../../middleware/checkAuth.js";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import { usersService } from "./users.service.js";
-import type { ListUsersQuery } from "./users.validation.js";
+import type { ListDriversQuery, ListUsersQuery } from "./users.validation.js";
 
 const listUsers = catchAsync(async (req: Request, res: Response) => {
 	const { data, meta } = await usersService.listUsers(
@@ -38,7 +38,9 @@ const createUser = catchAsync(async (req: Request, res: Response) => {
 	sendResponse(res, {
 		statusCode: httpStatus.CREATED,
 		success: true,
-		message: "User created and invitation sent successfully",
+		message: result.emailSent
+			? "User created and invitation sent successfully"
+			: "User created, but invitation email failed to send. Please resend the invitation.",
 		data: result,
 	});
 });
@@ -119,8 +121,24 @@ const uploadProfileImage = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const listEligibleDrivers = catchAsync(async (req: Request, res: Response) => {
+	const { data, meta } = await usersService.listEligibleDrivers(
+		req.query as unknown as ListDriversQuery,
+		requireUser(req),
+	);
+
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Eligible drivers retrieved successfully",
+		data,
+		meta,
+	});
+});
+
 export const usersController = {
 	listUsers,
+	listEligibleDrivers,
 	getUser,
 	createUser,
 	updateUser,

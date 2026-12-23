@@ -104,7 +104,9 @@ const sendPurchaseOrder = catchAsync(async (req: Request, res: Response) => {
 	sendResponse(res, {
 		statusCode: httpStatus.OK,
 		success: true,
-		message: "Purchase order sent to supplier successfully",
+		message: result.emailSent
+			? "Purchase order sent to supplier successfully"
+			: "Purchase order marked as sent, but email delivery to supplier failed.",
 		data: result,
 	});
 });

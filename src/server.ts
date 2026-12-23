@@ -1,7 +1,8 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 import { createServer } from "node:http";
 import config from "./app/config/index.js";
 import { startCronJobs } from "./app/lib/cron.js";
+import { verifyEmailTransport } from "./app/lib/mailer.js";
 import { prisma } from "./app/lib/prisma.js";
 import { redisClient } from "./app/lib/redis.js";
 import { initSocket } from "./app/lib/socket.js";
@@ -14,15 +15,19 @@ const main = async () => {
 		await prisma.$connect();
 		console.log("Connected to the database successfully.");
 		try {
-                    await redisClient.connect();
-                    console.log("Redis connected successfully.");
-            } catch (redisError) {
-                    console.warn("Redis initial connect failed, continuing without Redis:", redisError);
-            }
+			await redisClient.connect();
+			console.log("Redis connected successfully.");
+		} catch (redisError) {
+			console.warn(
+				"Redis initial connect failed, continuing without Redis:",
+				redisError,
+			);
+		}
 
 		const server = createServer(app);
 		initSocket(server);
 		startCronJobs();
+		void verifyEmailTransport();
 
 		server.listen(PORT, () => {
 			console.log(`Server running on http://localhost:${PORT}`);
@@ -35,4 +40,3 @@ const main = async () => {
 };
 
 main();
-

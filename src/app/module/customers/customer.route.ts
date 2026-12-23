@@ -35,4 +35,11 @@ router.patch(
 	customerController.updateCustomer,
 );
 
+router.post(
+	"/:id/resend-invite",
+	auth(UserRole.ADMIN, UserRole.SALES_OFFICER),
+	validateRequest(customerValidation.customerIdSchema),
+	customerController.resendInvite,
+);
+
 export const CustomerRoutes = router;

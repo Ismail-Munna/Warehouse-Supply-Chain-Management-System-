@@ -38,6 +38,7 @@ const shipmentInclude = {
 					name: true,
 					contactPerson: true,
 					phone: true,
+					deliveryAddresses: true,
 					userId: true,
 					user: { select: { id: true, email: true, name: true } },
 				},

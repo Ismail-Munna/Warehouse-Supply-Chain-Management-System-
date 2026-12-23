@@ -1,15 +1,21 @@
 import httpStatus from "http-status";
 import type { Prisma } from "../../../generated/prisma/client.js";
-import { UserRole } from "../../../generated/prisma/enums.js";
+import { UserRole, UserStatus } from "../../../generated/prisma/enums.js";
 import config from "../../config/index.js";
 import { AppError } from "../../errors/AppError.js";
 import { uploadImageBuffer } from "../../lib/cloudinary.js";
 import { createInvitation } from "../../lib/invitation.js";
 import { prisma } from "../../lib/prisma.js";
+import type { RequestUser } from "../../middleware/checkAuth.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
+import {
+	assertWarehouseAccess,
+	getWarehouseScopeIds,
+} from "../../utils/warehouseScope.js";
 import { revokeUserSessions } from "../auth/auth.service.js";
 import type {
 	CreateUserInput,
+	ListDriversQuery,
 	ListUsersQuery,
 	UpdateMyProfileInput,
 	UpdateUserInput,
@@ -209,14 +215,27 @@ const createUser = async (payload: CreateUserInput) => {
 		...publicUserQuery,
 	});
 
-	const invitation = await createInvitation({
-		id: created.id,
-		name: created.name,
-		email: created.email,
-	});
+	const invitation = await createInvitation(
+		{
+			id: created.id,
+			name: created.name,
+			email: created.email,
+		},
+		{ throwOnEmailError: false },
+	);
 
 	return {
 		user: created,
+		emailSent: invitation.emailSent,
+		emailDeliveryStatus: invitation.emailDeliveryStatus,
+		emailMode: invitation.emailMode,
+		...(invitation.emailMessageId
+			? { emailMessageId: invitation.emailMessageId }
+			: {}),
+		...(invitation.emailError ? { emailError: invitation.emailError } : {}),
+		...(invitation.emailErrorCode
+			? { emailErrorCode: invitation.emailErrorCode }
+			: {}),
 		...devInvitationFields(invitation),
 	};
 };
@@ -468,16 +487,25 @@ const resendInvite = async (id: string) => {
 		);
 	}
 
-	const invitation = await createInvitation({
-		id: user.id,
-		name: user.name,
-		email: user.email,
-	});
+	const invitation = await createInvitation(
+		{
+			id: user.id,
+			name: user.name,
+			email: user.email,
+		},
+		{ throwOnEmailError: true },
+	);
 
 	const safeUser = await getUserById(id);
 
 	return {
 		user: safeUser,
+		emailSent: invitation.emailSent,
+		emailDeliveryStatus: invitation.emailDeliveryStatus,
+		emailMode: invitation.emailMode,
+		...(invitation.emailMessageId
+			? { emailMessageId: invitation.emailMessageId }
+			: {}),
 		...devInvitationFields(invitation),
 	};
 };
@@ -644,8 +672,76 @@ const uploadProfileImage = async (
 	return getUserById(userId);
 };
 
+const listEligibleDrivers = async (
+	query: ListDriversQuery,
+	user: RequestUser,
+) => {
+	const { page, limit, skip } = getPagination(query);
+	const where: Prisma.UserWhereInput = {
+		role: UserRole.DRIVER,
+		status: UserStatus.ACTIVE,
+	};
+
+	const scopeIds = await getWarehouseScopeIds(user);
+
+	if (query.warehouseId) {
+		await assertWarehouseAccess(user, query.warehouseId);
+		where.warehouses = {
+			some: { warehouseId: query.warehouseId },
+		};
+	} else if (scopeIds !== null) {
+		if (scopeIds.length === 0) {
+			return { data: [], meta: buildMeta(page, limit, 0) };
+		}
+		where.warehouses = {
+			some: { warehouseId: { in: scopeIds } },
+		};
+	}
+
+	if (query.searchTerm) {
+		where.OR = [
+			{ name: { contains: query.searchTerm, mode: "insensitive" } },
+			{
+				vehicleNumber: {
+					contains: query.searchTerm,
+					mode: "insensitive",
+				},
+			},
+			{
+				licenceNumber: {
+					contains: query.searchTerm,
+					mode: "insensitive",
+				},
+			},
+		];
+	}
+
+	const orderBy = {
+		[query.sortBy ?? "name"]: query.sortOrder ?? "asc",
+	} as Prisma.UserOrderByWithRelationInput;
+
+	const [total, data] = await Promise.all([
+		prisma.user.count({ where }),
+		prisma.user.findMany({
+			where,
+			skip,
+			take: limit,
+			orderBy,
+			select: {
+				id: true,
+				name: true,
+				vehicleNumber: true,
+				licenceNumber: true,
+			},
+		}),
+	]);
+
+	return { data, meta: buildMeta(page, limit, total) };
+};
+
 export const usersService = {
 	listUsers,
+	listEligibleDrivers,
 	getUserById,
 	createUser,
 	updateUser,

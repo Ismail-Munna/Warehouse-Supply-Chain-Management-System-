@@ -22,6 +22,13 @@ router.get(
 	usersController.listUsers,
 );
 
+router.get(
+	"/drivers",
+	auth(UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER),
+	validateRequest(usersValidation.listDriversSchema),
+	usersController.listEligibleDrivers,
+);
+
 router.patch(
 	"/me/profile",
 	auth(),
