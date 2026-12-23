@@ -427,7 +427,7 @@ const getDashboard = async (user: RequestUser) => {
 								id: true,
 								orderNumber: true,
 								customer: {
-									select: { name: true, phone: true, billingAddress: true },
+									select: { name: true, phone: true, deliveryAddresses: true },
 								},
 								warehouse: { select: { id: true, name: true } },
 							},
