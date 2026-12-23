@@ -25,7 +25,20 @@ const createCustomer = catchAsync(async (req: Request, res: Response) => {
 	sendResponse(res, {
 		statusCode: httpStatus.CREATED,
 		success: true,
-		message: "Customer created and invitation sent successfully",
+		message: result.emailSent
+			? "Customer created and invitation sent successfully"
+			: "Customer created, but invitation email failed to send. Please resend the invitation.",
+		data: result,
+	});
+});
+
+const resendInvite = catchAsync(async (req: Request, res: Response) => {
+	const result = await customerService.resendInvite(req.params.id as string);
+
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Customer invitation resent successfully",
 		data: result,
 	});
 });
@@ -58,6 +71,7 @@ const updateCustomer = catchAsync(async (req: Request, res: Response) => {
 export const customerController = {
 	listCustomers,
 	createCustomer,
+	resendInvite,
 	getCustomer,
 	updateCustomer,
 };

@@ -25,7 +25,20 @@ const createSupplier = catchAsync(async (req: Request, res: Response) => {
 	sendResponse(res, {
 		statusCode: httpStatus.CREATED,
 		success: true,
-		message: "Supplier created and invitation sent successfully",
+		message: result.emailSent
+			? "Supplier created and invitation sent successfully"
+			: "Supplier created, but invitation email failed to send. Please resend the invitation.",
+		data: result,
+	});
+});
+
+const resendInvite = catchAsync(async (req: Request, res: Response) => {
+	const result = await supplierService.resendInvite(req.params.id as string);
+
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Supplier invitation resent successfully",
 		data: result,
 	});
 });
@@ -72,6 +85,7 @@ const setSupplierProducts = catchAsync(async (req: Request, res: Response) => {
 export const supplierController = {
 	listSuppliers,
 	createSupplier,
+	resendInvite,
 	getSupplier,
 	updateSupplier,
 	setSupplierProducts,

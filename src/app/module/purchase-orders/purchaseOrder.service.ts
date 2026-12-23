@@ -5,7 +5,7 @@ import {
 	UserRole,
 } from "../../../generated/prisma/enums.js";
 import { AppError } from "../../errors/AppError.js";
-import { sendEmail } from "../../lib/mailer.js";
+import { trySendEmail } from "../../lib/mailer.js";
 import { drawPdfTable, generatePdfBuffer } from "../../lib/pdf.js";
 import { prisma } from "../../lib/prisma.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
@@ -230,7 +230,19 @@ const listPurchaseOrders = async (
 	}
 
 	if (query.status) where.status = query.status;
-	if (query.supplierId) where.supplierId = query.supplierId;
+	if (query.supplierId) {
+		if (
+			user.role === UserRole.SUPPLIER &&
+			where.supplierId &&
+			query.supplierId !== where.supplierId
+		) {
+			throw new AppError(
+				httpStatus.FORBIDDEN,
+				"You do not have access to another supplier's purchase orders",
+			);
+		}
+		where.supplierId = query.supplierId;
+	}
 	if (query.warehouseId) {
 		if (
 			user.role === UserRole.WAREHOUSE_MANAGER ||
@@ -636,7 +648,7 @@ const sendPurchaseOrder = async (id: string, user: RequestUser) => {
 	const company = await prisma.company.findFirst();
 	const pdf = await buildPurchaseOrderPdf(po);
 
-	await sendEmail({
+	const emailResult = await trySendEmail({
 		to: po.supplier.user.email,
 		subject: `Purchase Order ${po.poNumber} from ${company?.name ?? "StockFlow"}`,
 		text: `Hello ${po.supplier.contactPerson ?? po.supplier.companyName},\n\nPlease find attached purchase order ${po.poNumber}. Kindly confirm the delivery date in the StockFlow supplier portal.\n\nThank you.`,
@@ -659,7 +671,16 @@ const sendPurchaseOrder = async (id: string, user: RequestUser) => {
 	}).catch(() => undefined);
 
 	void user;
-	return po;
+	return {
+		...po,
+		emailSent: emailResult.sent,
+		emailDeliveryStatus: emailResult.deliveryStatus,
+		...(emailResult.messageId ? { emailMessageId: emailResult.messageId } : {}),
+		...(emailResult.errorMessage
+			? { emailError: emailResult.errorMessage }
+			: {}),
+		...(emailResult.errorCode ? { emailErrorCode: emailResult.errorCode } : {}),
+	};
 };
 
 const confirmDeliveryDate = async (

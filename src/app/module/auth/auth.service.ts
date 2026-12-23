@@ -246,12 +246,17 @@ const forgotPassword = async (emailInput: string) => {
 			{ EX: RESET_CODE_TTL_SECONDS },
 		);
 
-		await sendEmail({
-			to: email,
-			subject: "StockFlow password reset code",
-			text: `Your StockFlow password reset code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
-			html: `<p>Your StockFlow password reset code is <strong>${code}</strong>. It expires in 10 minutes.</p><p>If you did not request this, you can ignore this email.</p>`,
-		});
+		try {
+			await sendEmail({
+				to: email,
+				subject: "StockFlow password reset code",
+				text: `Your StockFlow password reset code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+				html: `<p>Your StockFlow password reset code is <strong>${code}</strong>. It expires in 10 minutes.</p><p>If you did not request this, you can ignore this email.</p>`,
+			});
+		} catch (error) {
+			await redisClient.del(`${RESET_PREFIX}${email}`).catch(() => undefined);
+			throw error;
+		}
 	}
 
 	return {

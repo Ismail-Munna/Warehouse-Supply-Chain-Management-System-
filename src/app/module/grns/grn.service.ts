@@ -95,6 +95,43 @@ const assertGrnScope = async (
 	}
 };
 
+const attachPutawaySummary = <
+	T extends {
+		items: Array<{
+			acceptedQuantity: number;
+			locationId: string | null;
+			putawayAt: Date | null;
+		}>;
+	},
+>(
+	grn: T,
+) => {
+	const totalAcceptedQuantity = grn.items.reduce(
+		(sum, item) => sum + item.acceptedQuantity,
+		0,
+	);
+	const pendingPutawayQuantity = grn.items.reduce((sum, item) => {
+		if (item.acceptedQuantity > 0 && !item.putawayAt && !item.locationId) {
+			return sum + item.acceptedQuantity;
+		}
+		return sum;
+	}, 0);
+
+	const putawayStatus: "NOT_REQUIRED" | "PENDING" | "COMPLETED" =
+		totalAcceptedQuantity === 0
+			? "NOT_REQUIRED"
+			: pendingPutawayQuantity > 0
+				? "PENDING"
+				: "COMPLETED";
+
+	return {
+		...grn,
+		putawayStatus,
+		putawayCompleted: putawayStatus !== "PENDING",
+		pendingPutawayQuantity,
+	};
+};
+
 const getGrnById = async (id: string, user: RequestUser) => {
 	const grn = await prisma.gRN.findUnique({
 		where: { id },
@@ -106,7 +143,7 @@ const getGrnById = async (id: string, user: RequestUser) => {
 	}
 
 	await assertGrnScope(grn, user);
-	return grn;
+	return attachPutawaySummary(grn);
 };
 
 const listGrns = async (query: ListGrnsQuery, user: RequestUser) => {
@@ -171,7 +208,10 @@ const listGrns = async (query: ListGrnsQuery, user: RequestUser) => {
 		}),
 	]);
 
-	return { data, meta: buildMeta(page, limit, total) };
+	return {
+		data: data.map((row) => attachPutawaySummary(row)),
+		meta: buildMeta(page, limit, total),
+	};
 };
 
 const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
@@ -236,6 +276,7 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 			batchId: string | null;
 			batchNumber: string | null;
 			expiryDate: Date | null;
+			locationId: string | null;
 		}> = [];
 
 		const acceptedByPoItem = new Map<string, number>();
@@ -352,6 +393,13 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 
 			if (damaged > 0 || short > 0) requiresReview = true;
 
+			if (item.locationId && accepted <= 0) {
+				throw new AppError(
+					httpStatus.BAD_REQUEST,
+					`Bin location can only be assigned when accepted quantity is greater than zero for "${product.name}"`,
+				);
+			}
+
 			acceptedByPoItem.set(
 				poItem.id,
 				(acceptedByPoItem.get(poItem.id) ?? 0) + accepted,
@@ -366,10 +414,23 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 				batchId,
 				batchNumber,
 				expiryDate,
+				locationId: item.locationId ?? null,
 			});
 		}
 
-		const grn = await tx.gRN.create({
+		const hasInlinePutaway = preparedItems.some((item) =>
+			Boolean(item.locationId),
+		);
+		if (requiresReview && hasInlinePutaway) {
+			throw new AppError(
+				httpStatus.BAD_REQUEST,
+				"GRNs with damaged or short items require Warehouse Manager review before bin putaway",
+			);
+		}
+
+		const putawayTimestamp = hasInlinePutaway ? new Date() : null;
+
+		const createdGrn = await tx.gRN.create({
 			data: {
 				grnNumber: generateDocNumber("GRN"),
 				purchaseOrderId: po.id,
@@ -388,11 +449,30 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 						batchId: item.batchId,
 						batchNumber: item.batchNumber,
 						expiryDate: item.expiryDate,
+						locationId: item.locationId,
+						putawayById: item.locationId ? user.userId : null,
+						putawayAt: item.locationId ? putawayTimestamp : null,
 					})),
 				},
 			},
-			include: grnInclude,
 		});
+
+		for (const item of preparedItems) {
+			if (!item.locationId || item.acceptedQuantity <= 0) continue;
+
+			await addStock(tx, {
+				warehouseId: po.warehouseId,
+				locationId: item.locationId,
+				productId: item.productId,
+				batchId: item.batchId,
+				quantity: item.acceptedQuantity,
+				createdById: user.userId,
+				movementType: "RECEIPT",
+				referenceType: "GRN",
+				referenceId: createdGrn.id,
+				referenceNumber: createdGrn.grnNumber,
+			});
+		}
 
 		for (const [poItemId, accepted] of acceptedByPoItem.entries()) {
 			if (accepted <= 0) continue;
@@ -419,15 +499,37 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 			},
 		});
 
-		return grn;
+		const refreshedGrn = await tx.gRN.findUnique({
+			where: { id: createdGrn.id },
+			include: grnInclude,
+		});
+		if (!refreshedGrn) {
+			throw new AppError(httpStatus.NOT_FOUND, "GRN not found");
+		}
+
+		return {
+			grn: refreshedGrn,
+			putawayProductIds: preparedItems
+				.filter((item) => Boolean(item.locationId) && item.acceptedQuantity > 0)
+				.map((item) => item.productId),
+		};
 	});
 
-	if (result.requiresReview) {
+	if (result.putawayProductIds.length > 0) {
+		for (const productId of result.putawayProductIds) {
+			await refreshLowStockAlert(result.grn.warehouseId, productId);
+		}
+		emitToWarehouse(result.grn.warehouseId, "stock:updated", {
+			warehouseId: result.grn.warehouseId,
+		});
+	}
+
+	if (result.grn.requiresReview) {
 		const managers = await prisma.user.findMany({
 			where: {
 				role: UserRole.WAREHOUSE_MANAGER,
 				status: UserStatus.ACTIVE,
-				warehouses: { some: { warehouseId: result.warehouseId } },
+				warehouses: { some: { warehouseId: result.grn.warehouseId } },
 			},
 			select: { id: true },
 		});
@@ -437,14 +539,17 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 			await notifyUsers({
 				userIds: managers.map((manager) => manager.id),
 				type: "PURCHASE",
-				title: `GRN ${result.grnNumber} requires review`,
-				message: `GRN ${result.grnNumber} for ${result.purchaseOrder.poNumber} recorded damaged or short items and requires Warehouse Manager review.`,
-				data: { grnId: result.id, purchaseOrderId: result.purchaseOrderId },
+				title: `GRN ${result.grn.grnNumber} requires review`,
+				message: `GRN ${result.grn.grnNumber} for ${result.grn.purchaseOrder.poNumber} recorded damaged or short items and requires Warehouse Manager review.`,
+				data: {
+					grnId: result.grn.id,
+					purchaseOrderId: result.grn.purchaseOrderId,
+				},
 			}).catch(() => undefined);
 		}
 	}
 
-	return result;
+	return attachPutawaySummary(result.grn);
 };
 
 const reviewGrn = async (
@@ -479,7 +584,7 @@ const reviewGrn = async (
 		include: grnInclude,
 	});
 
-	return updated;
+	return attachPutawaySummary(updated);
 };
 
 const putawayGrn = async (
@@ -519,6 +624,13 @@ const putawayGrn = async (
 
 		warehouseId = grn.warehouseId;
 
+		if (grn.requiresReview && grn.status !== GRNStatus.REVIEWED) {
+			throw new AppError(
+				httpStatus.CONFLICT,
+				"GRN must be reviewed by a Warehouse Manager before putaway",
+			);
+		}
+
 		const grouped = new Map<string, PutawayEntryInput[]>();
 		for (const entry of entries) {
 			const list = grouped.get(entry.grnItemId) ?? [];
@@ -541,6 +653,20 @@ const putawayGrn = async (
 				throw new AppError(
 					httpStatus.CONFLICT,
 					"One or more GRN items have already been put away",
+				);
+			}
+
+			const existingMovements = await tx.stockMovement.count({
+				where: {
+					referenceType: "GRN",
+					referenceId: grn.id,
+					productId: item.productId,
+				},
+			});
+			if (existingMovements > 0) {
+				throw new AppError(
+					httpStatus.CONFLICT,
+					"Stock has already been posted for one or more GRN items",
 				);
 			}
 
@@ -625,7 +751,7 @@ const putawayGrn = async (
 
 	emitToWarehouse(warehouseId, "stock:updated", { warehouseId });
 
-	return result;
+	return result ? attachPutawaySummary(result) : result;
 };
 
 export const grnService = {

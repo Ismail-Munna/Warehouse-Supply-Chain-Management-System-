@@ -400,19 +400,31 @@ export const addStock = async (
 
 	const batchId = input.batchId ?? null;
 
-	const existing = await tx.inventory.findFirst({
-		where: {
-			warehouseId: input.warehouseId,
-			locationId: input.locationId,
-			productId: input.productId,
-			batchId,
-		},
-	});
+	const existingRows =
+		batchId === null
+			? await tx.$queryRaw<Array<{ id: string }>>`
+				SELECT id FROM "Inventory"
+				WHERE "warehouseId" = ${input.warehouseId}
+					AND "locationId" = ${input.locationId}
+					AND "productId" = ${input.productId}
+					AND "batchId" IS NULL
+				FOR UPDATE
+			`
+			: await tx.$queryRaw<Array<{ id: string }>>`
+				SELECT id FROM "Inventory"
+				WHERE "warehouseId" = ${input.warehouseId}
+					AND "locationId" = ${input.locationId}
+					AND "productId" = ${input.productId}
+					AND "batchId" = ${batchId}
+				FOR UPDATE
+			`;
+
+	const existingId = existingRows[0]?.id;
 
 	let inventory: Awaited<ReturnType<typeof tx.inventory.create>>;
-	if (existing) {
+	if (existingId) {
 		inventory = await tx.inventory.update({
-			where: { id: existing.id },
+			where: { id: existingId },
 			data: { quantityOnHand: { increment: input.quantity } },
 		});
 	} else {

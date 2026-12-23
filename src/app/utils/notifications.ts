@@ -47,7 +47,7 @@ export const notifyUsers = async (payload: NotifyPayload) => {
 	}
 
 	if (payload.email) {
-		await Promise.allSettled(
+		const results = await Promise.allSettled(
 			users.map((user) =>
 				sendEmail({
 					to: user.email,
@@ -57,6 +57,20 @@ export const notifyUsers = async (payload: NotifyPayload) => {
 				}),
 			),
 		);
+
+		results.forEach((result, index) => {
+			if (result.status === "rejected") {
+				const recipient = users[index]?.email ?? "unknown";
+				console.error("[notifications] Failed to send alert email:", {
+					to: recipient,
+					subject: payload.title,
+					reason:
+						result.reason instanceof Error
+							? result.reason.message
+							: String(result.reason),
+				});
+			}
+		});
 	}
 
 	return notifications;

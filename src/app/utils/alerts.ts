@@ -132,6 +132,7 @@ export const runExpiryAlerts = async () => {
 		const expired = isBatchExpired(item.expiryDate, now);
 		const recipientIds = await getAlertRecipientIds(item.warehouseId);
 
+		let notified = true;
 		await notifyUsers({
 			userIds: recipientIds,
 			type: NotificationType.EXPIRY,
@@ -151,8 +152,13 @@ export const runExpiryAlerts = async () => {
 				quantity: item.quantity,
 			},
 			email: true,
-		}).catch((error) => console.error("Expiry notify failed:", error));
+		}).catch((error) => {
+			notified = false;
+			console.error("Expiry notify failed:", error);
+		});
 
-		await redisClient.set(dedupeKey, "1", { EX: 24 * 60 * 60 });
+		if (notified) {
+			await redisClient.set(dedupeKey, "1", { EX: 24 * 60 * 60 });
+		}
 	}
 };

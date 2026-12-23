@@ -1,0 +1,119 @@
+{
+  "time": "2026-12-22T16:36:24.175Z",
+  "checks": [
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/units/c3a13fad-4af1-49b2-85b0-a04bb8cc1ecd",
+      "status": 404,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/shipments",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/products?page=1&limit=5",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/inventory?page=1&limit=5",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/inventory/movements?page=1&limit=5",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/notifications?page=1&limit=5",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/transfers/:id",
+      "status": 0,
+      "note": "no records yet"
+    },
+    {
+      "method": "GET",
+      "path": "/sales-orders/:id",
+      "status": 0,
+      "note": "no records yet"
+    },
+    {
+      "method": "GET",
+      "path": "/invoices/:id",
+      "status": 0,
+      "note": "no records yet"
+    },
+    {
+      "method": "POST",
+      "path": "/units",
+      "status": 201,
+      "note": "id=acd67517-227c-4650-a097-c0e82af2df5e"
+    },
+    {
+      "method": "GET",
+      "path": "/units/acd67517-227c-4650-a097-c0e82af2df5e",
+      "status": 404,
+      "note": ""
+    },
+    {
+      "method": "PATCH",
+      "path": "/units/acd67517-227c-4650-a097-c0e82af2df5e",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/units/acd67517-227c-4650-a097-c0e82af2df5e",
+      "status": 404,
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/categories",
+      "status": 201,
+      "note": "id=762daa6e-f7b3-4ed1-8133-f293d9b4a18e"
+    },
+    {
+      "method": "PATCH",
+      "path": "/categories/762daa6e-f7b3-4ed1-8133-f293d9b4a18e",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/categories/762daa6e-f7b3-4ed1-8133-f293d9b4a18e",
+      "status": 404,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me (no auth)",
+      "status": 401,
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/users/not-a-uuid",
+      "status": 400,
+      "note": ""
+    }
+  ]
+}

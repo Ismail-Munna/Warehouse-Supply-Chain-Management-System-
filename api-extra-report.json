@@ -1,0 +1,59 @@
+{
+  "time": "2026-12-22T16:38:36.817Z",
+  "checks": [
+    {
+      "method": "POST",
+      "path": "/auth/login (admin)",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/me/profile-image",
+      "status": 400,
+      "note": "{\"success\":false,\"message\":\"Unexpected file field\",\"errorSources\":[{\"path\":\"file\",\"message\":\"Unexpected file field\"}],\"s"
+    },
+    {
+      "method": "POST",
+      "path": "/shipments/:id/proof",
+      "status": 0,
+      "note": "no shipment id"
+    },
+    {
+      "method": "POST",
+      "path": "/purchase-orders (schema probe)",
+      "status": 400,
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/grns (schema probe)",
+      "status": 403,
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/transfers (schema probe)",
+      "status": 403,
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/sales-orders (schema probe)",
+      "status": 400,
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/inventory/adjustments (schema probe)",
+      "status": 400,
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/invoices (schema probe)",
+      "status": 404,
+      "note": ""
+    }
+  ]
+}

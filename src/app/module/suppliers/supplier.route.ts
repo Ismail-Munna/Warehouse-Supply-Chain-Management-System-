@@ -35,6 +35,13 @@ router.patch(
 	supplierController.updateSupplier,
 );
 
+router.post(
+	"/:id/resend-invite",
+	auth(UserRole.ADMIN, UserRole.PURCHASE_MANAGER),
+	validateRequest(supplierValidation.supplierIdSchema),
+	supplierController.resendInvite,
+);
+
 router.put(
 	"/:id/products",
 	auth(UserRole.ADMIN, UserRole.PURCHASE_MANAGER),

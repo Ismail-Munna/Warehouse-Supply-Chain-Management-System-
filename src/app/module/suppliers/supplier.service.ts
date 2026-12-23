@@ -165,11 +165,14 @@ const createSupplier = async (payload: CreateSupplierInput) => {
 		select: { id: true, name: true, email: true },
 	});
 
-	const invitation = await createInvitation({
-		id: created.id,
-		name: created.name,
-		email: created.email,
-	});
+	const invitation = await createInvitation(
+		{
+			id: created.id,
+			name: created.name,
+			email: created.email,
+		},
+		{ throwOnEmailError: false },
+	);
 
 	const supplier = await prisma.supplier.findUnique({
 		where: { userId: created.id },
@@ -178,6 +181,59 @@ const createSupplier = async (payload: CreateSupplierInput) => {
 
 	return {
 		supplier,
+		emailSent: invitation.emailSent,
+		emailDeliveryStatus: invitation.emailDeliveryStatus,
+		emailMode: invitation.emailMode,
+		...(invitation.emailMessageId
+			? { emailMessageId: invitation.emailMessageId }
+			: {}),
+		...(invitation.emailError ? { emailError: invitation.emailError } : {}),
+		...(invitation.emailErrorCode
+			? { emailErrorCode: invitation.emailErrorCode }
+			: {}),
+		...devInvitationFields(invitation),
+	};
+};
+
+const resendInvite = async (id: string) => {
+	const existing = await prisma.supplier.findUnique({
+		where: { id },
+		include: { user: true },
+	});
+
+	if (!existing) {
+		throw new AppError(httpStatus.NOT_FOUND, "Supplier not found");
+	}
+
+	if (existing.user.status !== UserStatus.INVITED) {
+		throw new AppError(
+			httpStatus.BAD_REQUEST,
+			"Invitations can only be resent to invited suppliers",
+		);
+	}
+
+	const invitation = await createInvitation(
+		{
+			id: existing.user.id,
+			name: existing.user.name,
+			email: existing.user.email,
+		},
+		{ throwOnEmailError: true },
+	);
+
+	const supplier = await prisma.supplier.findUnique({
+		where: { id },
+		include: supplierInclude,
+	});
+
+	return {
+		supplier,
+		emailSent: invitation.emailSent,
+		emailDeliveryStatus: invitation.emailDeliveryStatus,
+		emailMode: invitation.emailMode,
+		...(invitation.emailMessageId
+			? { emailMessageId: invitation.emailMessageId }
+			: {}),
 		...devInvitationFields(invitation),
 	};
 };
@@ -310,6 +366,7 @@ export const supplierService = {
 	listSuppliers,
 	getSupplierById,
 	createSupplier,
+	resendInvite,
 	updateSupplier,
 	setSupplierProducts,
 };
