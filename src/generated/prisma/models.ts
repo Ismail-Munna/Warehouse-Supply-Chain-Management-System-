@@ -8,6 +8,11 @@
  *
  * 🟢 You can import this file directly.
  */
+export type * from './models/AgentRun.js'
+export type * from './models/AgentStep.js'
+export type * from './models/Anomaly.js'
+export type * from './models/CopilotConversation.js'
+export type * from './models/CopilotMessage.js'
 export type * from './models/Batch.js'
 export type * from './models/Category.js'
 export type * from './models/Company.js'

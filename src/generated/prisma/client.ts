@@ -31,8 +31,8 @@ export * from "./enums.js"
  * const prisma = new PrismaClient({
  *   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL })
  * })
- * // Fetch zero or more Batches
- * const batches = await prisma.batch.findMany()
+ * // Fetch zero or more AgentRuns
+ * const agentRuns = await prisma.agentRun.findMany()
  * ```
  * 
  * Read more in our [docs](https://pris.ly/d/client).
@@ -41,6 +41,31 @@ export const PrismaClient = $Class.getPrismaClientClass()
 export type PrismaClient<LogOpts extends Prisma.LogLevel = never, OmitOpts extends Prisma.PrismaClientOptions["omit"] = Prisma.PrismaClientOptions["omit"], ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = $Class.PrismaClient<LogOpts, OmitOpts, ExtArgs>
 export { Prisma }
 
+/**
+ * Model AgentRun
+ * 
+ */
+export type AgentRun = Prisma.AgentRunModel
+/**
+ * Model AgentStep
+ * 
+ */
+export type AgentStep = Prisma.AgentStepModel
+/**
+ * Model Anomaly
+ * 
+ */
+export type Anomaly = Prisma.AnomalyModel
+/**
+ * Model CopilotConversation
+ * 
+ */
+export type CopilotConversation = Prisma.CopilotConversationModel
+/**
+ * Model CopilotMessage
+ * 
+ */
+export type CopilotMessage = Prisma.CopilotMessageModel
 /**
  * Model Batch
  * 
