@@ -18,6 +18,31 @@ export { Prisma }
 export * as $Enums from './enums.js'
 export * from './enums.js';
 /**
+ * Model AgentRun
+ * 
+ */
+export type AgentRun = Prisma.AgentRunModel
+/**
+ * Model AgentStep
+ * 
+ */
+export type AgentStep = Prisma.AgentStepModel
+/**
+ * Model Anomaly
+ * 
+ */
+export type Anomaly = Prisma.AnomalyModel
+/**
+ * Model CopilotConversation
+ * 
+ */
+export type CopilotConversation = Prisma.CopilotConversationModel
+/**
+ * Model CopilotMessage
+ * 
+ */
+export type CopilotMessage = Prisma.CopilotMessageModel
+/**
  * Model Batch
  * 
  */

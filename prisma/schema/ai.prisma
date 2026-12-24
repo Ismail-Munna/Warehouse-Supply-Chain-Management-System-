@@ -1,0 +1,137 @@
+// AI features. These tables only record what the AI did or found; the AI never
+// changes business data on its own. The Restock Agent may create DRAFT purchase
+// orders, which still need approval by a different user.
+
+enum AgentRunStatus {
+  RUNNING
+  AWAITING_APPROVAL // drafts created, waiting for a human to approve the POs
+  NO_ACTION // nothing needed restocking
+  FALLBACK // LLM unavailable; deterministic suggestions returned, nothing created
+  FAILED
+}
+
+enum AgentTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+enum AnomalyType {
+  ADJUSTMENT_SPIKE_USER
+  ADJUSTMENT_SPIKE_PRODUCT
+  AFTER_HOURS_ACTIVITY
+  SUPPLIER_QUALITY
+  TRANSFER_LOSS
+  SALES_SPIKE
+}
+
+enum AnomalySeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AnomalyStatus {
+  OPEN
+  CONFIRMED
+  FALSE_ALARM
+}
+
+enum CopilotRole {
+  USER
+  ASSISTANT
+}
+
+// One execution of the Restock Agent, with its plan, reasoning and trace.
+model AgentRun {
+  id            String         @id @default(uuid())
+  trigger       AgentTrigger   @default(MANUAL)
+  status        AgentRunStatus @default(RUNNING)
+  triggeredById String
+  warehouseId   String?
+  model         String?        @db.VarChar(150)
+  toolCalls     Int            @default(0)
+  summary       String?        @db.Text
+  // Deterministic proposals (always computed) used for fallback and review.
+  proposals     Json?
+  createdPoIds  String[]       @default([])
+  error         String?        @db.Text
+  startedAt     DateTime       @default(now()) @db.Timestamptz(3)
+  finishedAt    DateTime?      @db.Timestamptz(3)
+
+  steps AgentStep[]
+
+  @@index([triggeredById, startedAt])
+  @@index([status])
+}
+
+model AgentStep {
+  id        String   @id @default(uuid())
+  runId     String
+  index     Int
+  kind      String   @db.VarChar(30) // THOUGHT, TOOL_CALL, TOOL_RESULT, ERROR
+  toolName  String?  @db.VarChar(100)
+  content   String?  @db.Text
+  input     Json?
+  output    Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, index])
+}
+
+// A statistically unusual pattern. Wording is "unexplained variance"; it never
+// accuses a person. A manager reviews it as CONFIRMED or FALSE_ALARM.
+model Anomaly {
+  id           String          @id @default(uuid())
+  type         AnomalyType
+  severity     AnomalySeverity
+  status       AnomalyStatus   @default(OPEN)
+  // Unique per subject and detection window, so repeated scans do not duplicate.
+  dedupeKey    String          @unique @db.VarChar(255)
+  title        String          @db.VarChar(255)
+  reasons      Json // string[] of plain-language reasons
+  score        Float
+  valueAtStake Decimal         @default(0) @db.Decimal(14, 2)
+  warehouseId  String?
+  productId    String?
+  userId       String?
+  supplierId   String?
+  windowStart  DateTime        @db.Timestamptz(3)
+  windowEnd    DateTime        @db.Timestamptz(3)
+  metrics      Json?
+  reviewedById String?
+  reviewNote   String?         @db.Text
+  reviewedAt   DateTime?       @db.Timestamptz(3)
+  detectedAt   DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([status, severity])
+  @@index([warehouseId])
+  @@index([type])
+}
+
+model CopilotConversation {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  messages CopilotMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model CopilotMessage {
+  id             String      @id @default(uuid())
+  conversationId String
+  role           CopilotRole
+  content        String      @db.Text
+  // Tools called and the data sources the answer relied on.
+  toolsUsed      Json?
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+
+  conversation CopilotConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}

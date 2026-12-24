@@ -51,6 +51,11 @@ export const AnyNull = runtime.AnyNull
 
 
 export const ModelName = {
+  AgentRun: 'AgentRun',
+  AgentStep: 'AgentStep',
+  Anomaly: 'Anomaly',
+  CopilotConversation: 'CopilotConversation',
+  CopilotMessage: 'CopilotMessage',
   Batch: 'Batch',
   Category: 'Category',
   Company: 'Company',
@@ -96,6 +101,89 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 } as const)
 
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
+
+
+export const AgentRunScalarFieldEnum = {
+  id: 'id',
+  trigger: 'trigger',
+  status: 'status',
+  triggeredById: 'triggeredById',
+  warehouseId: 'warehouseId',
+  model: 'model',
+  toolCalls: 'toolCalls',
+  summary: 'summary',
+  proposals: 'proposals',
+  createdPoIds: 'createdPoIds',
+  error: 'error',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt'
+} as const
+
+export type AgentRunScalarFieldEnum = (typeof AgentRunScalarFieldEnum)[keyof typeof AgentRunScalarFieldEnum]
+
+
+export const AgentStepScalarFieldEnum = {
+  id: 'id',
+  runId: 'runId',
+  index: 'index',
+  kind: 'kind',
+  toolName: 'toolName',
+  content: 'content',
+  input: 'input',
+  output: 'output',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentStepScalarFieldEnum = (typeof AgentStepScalarFieldEnum)[keyof typeof AgentStepScalarFieldEnum]
+
+
+export const AnomalyScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  severity: 'severity',
+  status: 'status',
+  dedupeKey: 'dedupeKey',
+  title: 'title',
+  reasons: 'reasons',
+  score: 'score',
+  valueAtStake: 'valueAtStake',
+  warehouseId: 'warehouseId',
+  productId: 'productId',
+  userId: 'userId',
+  supplierId: 'supplierId',
+  windowStart: 'windowStart',
+  windowEnd: 'windowEnd',
+  metrics: 'metrics',
+  reviewedById: 'reviewedById',
+  reviewNote: 'reviewNote',
+  reviewedAt: 'reviewedAt',
+  detectedAt: 'detectedAt'
+} as const
+
+export type AnomalyScalarFieldEnum = (typeof AnomalyScalarFieldEnum)[keyof typeof AnomalyScalarFieldEnum]
+
+
+export const CopilotConversationScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  title: 'title',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CopilotConversationScalarFieldEnum = (typeof CopilotConversationScalarFieldEnum)[keyof typeof CopilotConversationScalarFieldEnum]
+
+
+export const CopilotMessageScalarFieldEnum = {
+  id: 'id',
+  conversationId: 'conversationId',
+  role: 'role',
+  content: 'content',
+  toolsUsed: 'toolsUsed',
+  createdAt: 'createdAt'
+} as const
+
+export type CopilotMessageScalarFieldEnum = (typeof CopilotMessageScalarFieldEnum)[keyof typeof CopilotMessageScalarFieldEnum]
 
 
 export const BatchScalarFieldEnum = {
@@ -633,20 +721,19 @@ export const NullableJsonNullValueInput = {
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
 } as const
 
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
-
-
-export const NullsOrder = {
-  first: 'first',
-  last: 'last'
-} as const
-
-export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 
 
 export const JsonNullValueFilter = {
@@ -656,4 +743,12 @@ export const JsonNullValueFilter = {
 } as const
 
 export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
+
+
+export const NullsOrder = {
+  first: 'first',
+  last: 'last'
+} as const
+
+export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 

@@ -9,6 +9,63 @@
 * 🟢 You can import this file directly.
 */
 
+export const AgentRunStatus = {
+  RUNNING: 'RUNNING',
+  AWAITING_APPROVAL: 'AWAITING_APPROVAL',
+  NO_ACTION: 'NO_ACTION',
+  FALLBACK: 'FALLBACK',
+  FAILED: 'FAILED'
+} as const
+
+export type AgentRunStatus = (typeof AgentRunStatus)[keyof typeof AgentRunStatus]
+
+
+export const AgentTrigger = {
+  MANUAL: 'MANUAL',
+  SCHEDULED: 'SCHEDULED'
+} as const
+
+export type AgentTrigger = (typeof AgentTrigger)[keyof typeof AgentTrigger]
+
+
+export const AnomalyType = {
+  ADJUSTMENT_SPIKE_USER: 'ADJUSTMENT_SPIKE_USER',
+  ADJUSTMENT_SPIKE_PRODUCT: 'ADJUSTMENT_SPIKE_PRODUCT',
+  AFTER_HOURS_ACTIVITY: 'AFTER_HOURS_ACTIVITY',
+  SUPPLIER_QUALITY: 'SUPPLIER_QUALITY',
+  TRANSFER_LOSS: 'TRANSFER_LOSS',
+  SALES_SPIKE: 'SALES_SPIKE'
+} as const
+
+export type AnomalyType = (typeof AnomalyType)[keyof typeof AnomalyType]
+
+
+export const AnomalySeverity = {
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH'
+} as const
+
+export type AnomalySeverity = (typeof AnomalySeverity)[keyof typeof AnomalySeverity]
+
+
+export const AnomalyStatus = {
+  OPEN: 'OPEN',
+  CONFIRMED: 'CONFIRMED',
+  FALSE_ALARM: 'FALSE_ALARM'
+} as const
+
+export type AnomalyStatus = (typeof AnomalyStatus)[keyof typeof AnomalyStatus]
+
+
+export const CopilotRole = {
+  USER: 'USER',
+  ASSISTANT: 'ASSISTANT'
+} as const
+
+export type CopilotRole = (typeof CopilotRole)[keyof typeof CopilotRole]
+
+
 export const UserRole = {
   ADMIN: 'ADMIN',
   PURCHASE_MANAGER: 'PURCHASE_MANAGER',

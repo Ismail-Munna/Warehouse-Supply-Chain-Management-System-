@@ -10,6 +10,7 @@ import httpStatus from "http-status";
 import config from "./app/config/index.js";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler.js";
 import { notFound } from "./app/middleware/notFound.js";
+import { AiRoutes } from "./app/module/ai/ai.route.js";
 import { AuthRoutes } from "./app/module/auth/auth.route.js";
 import { CategoryRoutes } from "./app/module/category/category.route.js";
 import { CompanyRoutes } from "./app/module/company/company.route.js";
@@ -82,6 +83,7 @@ v1Router.use("/notifications", NotificationRoutes);
 v1Router.use("/dashboard", DashboardRoutes);
 v1Router.use("/reports", ReportRoutes);
 v1Router.use("/forecasts", ForecastRoutes);
+v1Router.use("/ai", AiRoutes);
 
 app.use("/api/v1", v1Router);
 

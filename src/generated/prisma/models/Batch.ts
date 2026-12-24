@@ -378,18 +378,6 @@ export type BatchOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
-export type StringFieldUpdateOperationsInput = {
-  set?: string
-}
-
-export type NullableDateTimeFieldUpdateOperationsInput = {
-  set?: Date | string | null
-}
-
-export type DateTimeFieldUpdateOperationsInput = {
-  set?: Date | string
-}
-
 export type BatchCreateNestedOneWithoutGrnItemsInput = {
   create?: Prisma.XOR<Prisma.BatchCreateWithoutGrnItemsInput, Prisma.BatchUncheckedCreateWithoutGrnItemsInput>
   connectOrCreate?: Prisma.BatchCreateOrConnectWithoutGrnItemsInput

@@ -110,6 +110,17 @@ const config = {
 	stripe_publishable_key: env.STRIPE_PUBLISHABLE_KEY,
 	stripe_webhook_secret: env.STRIPE_WEBHOOK_SECRET,
 	stripe_currency: env.STRIPE_CURRENCY.toLowerCase(),
+	// Any OpenAI-compatible chat completions API (OpenAI, OpenRouter, Groq,
+	// NVIDIA NIM, Ollama at http://localhost:11434/v1, ...).
+	llm_api_key: process.env.LLM_API_KEY || "",
+	llm_base_url: process.env.LLM_BASE_URL || "",
+	llm_model: process.env.LLM_MODEL || "",
+	llm_timeout_ms: Number(process.env.LLM_TIMEOUT_MS) || 60000,
+	// Scheduled AI jobs (cron syntax, server time). Set to "off" to disable.
+	ai_restock_cron: process.env.AI_RESTOCK_CRON || "0 1 * * *",
+	ai_anomaly_cron: process.env.AI_ANOMALY_CRON || "30 20 * * *",
+	// Stock-loss value (BDT) at or above which an anomaly is HIGH severity.
+	ai_anomaly_high_value: Number(process.env.AI_ANOMALY_HIGH_VALUE) || 20000,
 };
 
 export default config;

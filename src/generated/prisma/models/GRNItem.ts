@@ -687,14 +687,6 @@ export type GRNItemUncheckedUpdateManyWithoutGrnNestedInput = {
   deleteMany?: Prisma.GRNItemScalarWhereInput | Prisma.GRNItemScalarWhereInput[]
 }
 
-export type IntFieldUpdateOperationsInput = {
-  set?: number
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type GRNItemCreateNestedManyWithoutLocationInput = {
   create?: Prisma.XOR<Prisma.GRNItemCreateWithoutLocationInput, Prisma.GRNItemUncheckedCreateWithoutLocationInput> | Prisma.GRNItemCreateWithoutLocationInput[] | Prisma.GRNItemUncheckedCreateWithoutLocationInput[]
   connectOrCreate?: Prisma.GRNItemCreateOrConnectWithoutLocationInput | Prisma.GRNItemCreateOrConnectWithoutLocationInput[]

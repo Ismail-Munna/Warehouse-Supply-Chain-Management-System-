@@ -6,3 +6,8 @@ dist
 *.log
 AGENTS.md
 SETUP_TASK_STEPS.md
+# Local Docker setup
+docker-compose.yml
+docker/
+
+docs/
