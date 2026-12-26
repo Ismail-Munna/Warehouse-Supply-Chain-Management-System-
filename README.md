@@ -218,9 +218,16 @@ Everything is under `/api/v1`.
 | Alerts | `/notifications` |
 
 - **Sign-in:** `POST /auth/login` sets HTTP-only cookies. Clients without cookies can send `Authorization: Bearer <token>`. There is no public registration, because accounts are created by invitation.
-- **Responses:** `{ success, statusCode, message, data, meta }`, with paging details in `meta`. Errors return `{ success, message, errorSources }`.
+- **Responses:** `{ success, statusCode, message, data, meta }`, with paging details in `meta`. Report endpoints for movements, purchases, suppliers and sales also return a top-level `chart`: `{ type: "line" | "bar", labels, series: [{ name, data }] }`, covering all rows that match the same filters, not only the current page. Errors return `{ success, message, errorSources }`.
 - **Roles:** admin, purchase manager, warehouse manager, warehouse staff, sales officer, driver, supplier and customer. Warehouse managers and staff are limited to their assigned warehouses.
 - **Live updates:** Socket.IO emits `notification:new`, `stock:updated`, `shipment:status` and `payment:updated`. It uses the same sign-in as the API.
+
+### Warehouse and delivery features
+
+- **Bin space:** BIN rows from `GET /warehouses/:warehouseId/locations` include `usedQuantity` (good plus damaged stock) and `freeSpace` alongside `capacity`. `freeSpace` is `null` when a bin has no capacity limit.
+- **Putaway suggestions:** `GET /grns/:id/putaway-suggestions` (warehouse manager or staff) returns per accepted, not-yet-put-away item the ranked active bins of the GRN warehouse: same product and batch, same product, empty bin, then any other bin with free space. Each suggestion includes `locationId`, `code`, `capacity`, `usedQuantity`, `freeSpace`, `priority`/`reason` and `suggestedQuantity`. When no single bin fits, the response suggests a split across bins and reports `requiresSplit`, `canFulfill` and `unallocatedQuantity`.
+- **Delivery challan:** `GET /shipments/:id/challan` returns the delivery challan as a PDF (`Content-Disposition: attachment`) after dispatch. It lists challan/order numbers, date, warehouse, customer and delivery address, driver and vehicle, items with batch and quantity, and signature lines, without prices. Access follows shipment visibility (admin, warehouse manager/staff, sales officer, assigned driver, owning customer). Before dispatch it returns `409`.
+- **Report charts:** `GET /reports/movements` returns quantity in and out per day; `/reports/purchases` and `/reports/sales` return value per day; `/reports/suppliers` returns on-time and late delivery counts per supplier as a bar chart.
 
 ## Project structure
 

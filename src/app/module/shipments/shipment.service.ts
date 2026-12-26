@@ -8,6 +8,7 @@ import {
 	UserStatus,
 } from "../../../generated/prisma/enums.js";
 import { AppError } from "../../errors/AppError.js";
+import { drawPdfTable, generatePdfBuffer } from "../../lib/pdf.js";
 import { prisma } from "../../lib/prisma.js";
 import { emitToOrder, emitToWarehouse } from "../../lib/socket.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
@@ -252,6 +253,270 @@ const getOrderWarehouseManagers = async (warehouseId: string) => {
 		select: { id: true },
 	});
 	return managers.map((manager) => manager.id);
+};
+
+const buildChallanPdf = async (id: string, user: RequestUser) => {
+	const shipment = await prisma.shipment.findUnique({
+		where: { id },
+		include: {
+			salesOrder: {
+				include: {
+					customer: {
+						select: {
+							id: true,
+							name: true,
+							contactPerson: true,
+							phone: true,
+							billingAddress: true,
+							deliveryAddresses: true,
+							userId: true,
+						},
+					},
+					warehouse: {
+						select: {
+							id: true,
+							name: true,
+							code: true,
+							address: true,
+							city: true,
+							phone: true,
+						},
+					},
+					items: {
+						include: {
+							product: {
+								select: {
+									id: true,
+									name: true,
+									sku: true,
+									unit: { select: { abbreviation: true } },
+								},
+							},
+						},
+					},
+				},
+			},
+			driver: {
+				select: {
+					id: true,
+					name: true,
+					phone: true,
+					vehicleNumber: true,
+				},
+			},
+		},
+	});
+	if (!shipment) {
+		throw new AppError(httpStatus.NOT_FOUND, "Shipment not found");
+	}
+
+	await assertShipmentView(shipment, user);
+
+	if (!shipment.challanNumber) {
+		throw new AppError(
+			httpStatus.CONFLICT,
+			"Challan is available only after the shipment is dispatched",
+		);
+	}
+
+	const [company, movements] = await Promise.all([
+		prisma.company.findFirst(),
+		prisma.stockMovement.findMany({
+			where: {
+				referenceType: "SALES_ORDER",
+				referenceId: shipment.salesOrder.id,
+				type: "DISPATCH",
+			},
+			select: {
+				productId: true,
+				batchId: true,
+				quantity: true,
+				batch: { select: { batchNumber: true } },
+			},
+		}),
+	]);
+
+	const movementBatches = new Map<
+		string,
+		Map<string, { batchNumber: string; quantity: number }>
+	>();
+	for (const movement of movements) {
+		const batchNumber = movement.batch?.batchNumber ?? "";
+		const key = `${movement.batchId ?? ""}:${batchNumber}`;
+		const productBatches =
+			movementBatches.get(movement.productId) ?? new Map();
+		const existing = productBatches.get(key);
+		if (existing) {
+			existing.quantity += movement.quantity;
+		} else {
+			productBatches.set(key, { batchNumber, quantity: movement.quantity });
+		}
+		movementBatches.set(movement.productId, productBatches);
+	}
+
+	const itemRows: Array<{
+		index: number;
+		product: string;
+		sku: string;
+		batchNumber: string;
+		quantity: number;
+	}> = [];
+	for (const item of shipment.salesOrder.items) {
+		const batches = movementBatches.get(item.productId);
+		if (batches && batches.size > 0) {
+			for (const batch of batches.values()) {
+				itemRows.push({
+					index: itemRows.length + 1,
+					product: item.product.name,
+					sku: item.product.sku,
+					batchNumber: batch.batchNumber || "-",
+					quantity: batch.quantity,
+				});
+			}
+		} else {
+			itemRows.push({
+				index: itemRows.length + 1,
+				product: item.product.name,
+				sku: item.product.sku,
+				batchNumber: "-",
+				quantity: item.quantity,
+			});
+		}
+	}
+
+	const rawAddresses = shipment.salesOrder.customer.deliveryAddresses;
+	const deliveryAddress =
+		(Array.isArray(rawAddresses)
+			? rawAddresses.find(
+					(value): value is string =>
+						typeof value === "string" && value.trim().length > 0,
+				)
+			: null) ??
+		shipment.salesOrder.customer.billingAddress ??
+		"N/A";
+
+	const warehouse = shipment.salesOrder.warehouse;
+	const driver = shipment.driver;
+	const challanDate = (
+		shipment.dispatchedAt ?? shipment.createdAt
+	).toISOString().slice(0, 10);
+	const totalQuantity = itemRows.reduce(
+		(sum, row) => sum + row.quantity,
+		0,
+	);
+
+	const buffer = await generatePdfBuffer((doc) => {
+		doc
+			.font("Helvetica-Bold")
+			.fontSize(18)
+			.text(company?.name ?? "StockFlow");
+		doc.font("Helvetica").fontSize(9).text(company?.address ?? "");
+		if (company?.phone || company?.email) {
+			doc.text([company?.phone, company?.email].filter(Boolean).join(" | "));
+		}
+		doc.moveDown();
+
+		doc
+			.font("Helvetica-Bold")
+			.fontSize(16)
+			.text("DELIVERY CHALLAN");
+		doc.font("Helvetica").fontSize(10);
+		doc.text(`Challan Number: ${shipment.challanNumber}`);
+		doc.text(`Order Number: ${shipment.salesOrder.orderNumber}`);
+		doc.text(`Date: ${challanDate}`);
+		doc.moveDown();
+
+		doc.font("Helvetica-Bold").text("Warehouse");
+		doc.font("Helvetica");
+		doc.text(`${warehouse.name} (${warehouse.code})`);
+		if (warehouse.address) doc.text(warehouse.address);
+		if (warehouse.city) doc.text(warehouse.city);
+		if (warehouse.phone) doc.text(`Phone: ${warehouse.phone}`);
+		doc.moveDown();
+
+		doc.font("Helvetica-Bold").text("Customer");
+		doc.font("Helvetica");
+		doc.text(shipment.salesOrder.customer.name);
+		if (shipment.salesOrder.customer.contactPerson) {
+			doc.text(`Contact: ${shipment.salesOrder.customer.contactPerson}`);
+		}
+		if (shipment.salesOrder.customer.phone) {
+			doc.text(`Phone: ${shipment.salesOrder.customer.phone}`);
+		}
+		doc.text(`Delivery Address: ${deliveryAddress}`);
+		doc.moveDown();
+
+		doc.font("Helvetica-Bold").text("Delivery");
+		doc.font("Helvetica");
+		doc.text(`Driver: ${driver?.name ?? "Not assigned"}`);
+		if (driver?.phone) doc.text(`Driver Phone: ${driver.phone}`);
+		doc.text(`Vehicle: ${driver?.vehicleNumber ?? "N/A"}`);
+		doc.moveDown();
+
+		if (itemRows.length > 0) {
+			drawPdfTable(
+				doc,
+				[
+					{ header: "#", key: "index", width: 28, align: "right" },
+					{ header: "Product", key: "product", width: 205 },
+					{ header: "SKU", key: "sku", width: 90 },
+					{ header: "Batch", key: "batchNumber", width: 95 },
+					{ header: "Qty", key: "quantity", width: 60, align: "right" },
+				],
+				itemRows,
+				{ fontSize: 9 },
+			);
+			doc
+				.font("Helvetica-Bold")
+				.fontSize(10)
+				.text(`Total Quantity: ${totalQuantity}`, { align: "right" });
+		} else {
+			doc.font("Helvetica").fontSize(10).text("No items to display.");
+		}
+
+		doc.moveDown(3);
+		if (
+			doc.y + 60 >
+			doc.page.height - doc.page.margins.bottom
+		) {
+			doc.addPage();
+		}
+
+		const left = doc.page.margins.left;
+		const usableWidth =
+			doc.page.width -
+			doc.page.margins.left -
+			doc.page.margins.right;
+		const gap = 20;
+		const lineWidth = (usableWidth - gap * 2) / 3;
+		const signatureY = doc.y + 35;
+		const labels = [
+			"Customer / Receiver Signature",
+			"Driver Signature",
+			"Warehouse Signature",
+		];
+		labels.forEach((label, index) => {
+			const x = left + index * (lineWidth + gap);
+			doc
+				.moveTo(x, signatureY)
+				.lineTo(x + lineWidth, signatureY)
+				.strokeColor("#333333")
+				.stroke();
+			doc
+				.font("Helvetica")
+				.fontSize(8)
+				.fillColor("black")
+				.text(label, x, signatureY + 6, {
+					width: lineWidth,
+					align: "center",
+				});
+		});
+	});
+
+	return {
+		fileName: `${shipment.challanNumber}.pdf`,
+		buffer,
+	};
 };
 
 const updateShipmentStatus = async (
@@ -920,6 +1185,7 @@ const returnShipment = async (
 export const shipmentService = {
 	listShipments,
 	getShipmentById,
+	buildChallanPdf,
 	updateShipmentStatus,
 	uploadProof,
 	rescheduleShipment,

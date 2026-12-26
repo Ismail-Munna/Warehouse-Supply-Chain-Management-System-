@@ -61,6 +61,22 @@ const reviewGrn = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const getPutawaySuggestions = catchAsync(
+	async (req: Request, res: Response) => {
+		const result = await grnService.getPutawaySuggestions(
+			req.params.id as string,
+			requireUser(req),
+		);
+
+		sendResponse(res, {
+			statusCode: httpStatus.OK,
+			success: true,
+			message: "Putaway suggestions retrieved successfully",
+			data: result,
+		});
+	},
+);
+
 const putawayGrn = catchAsync(async (req: Request, res: Response) => {
 	const result = await grnService.putawayGrn(
 		req.params.id as string,
@@ -81,5 +97,6 @@ export const grnController = {
 	createGrn,
 	getGrn,
 	reviewGrn,
+	getPutawaySuggestions,
 	putawayGrn,
 };

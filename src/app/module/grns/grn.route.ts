@@ -52,4 +52,11 @@ router.post(
 	grnController.putawayGrn,
 );
 
+router.get(
+	"/:id/putaway-suggestions",
+	auth(UserRole.WAREHOUSE_MANAGER, UserRole.WAREHOUSE_STAFF),
+	validateRequest(grnValidation.grnIdSchema),
+	grnController.getPutawaySuggestions,
+);
+
 export const GrnRoutes = router;

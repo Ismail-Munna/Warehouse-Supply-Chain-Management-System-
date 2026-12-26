@@ -69,7 +69,7 @@ Views own purchase orders and confirms delivery dates.
 
 ### Customer
 
-Places orders, tracks shipments and views own invoices.
+Places orders, tracks shipments, views own invoices and pays them online.
 
 ## 3. Authentication and Authorization
 
@@ -127,6 +127,8 @@ Warehouse (Dhaka)
 
 Stock is always held in a bin. Putaway cannot exceed bin capacity. A location holding stock cannot be removed.
 
+**Capacity view:** the location list and every bin selector show capacity, used quantity and free space for each bin. Used quantity counts both good and damaged stock, the same way the capacity check does. `usedQuantity` and `freeSpace` are returned on every BIN location row (`capacity` and `freeSpace` are `null` when capacity is unlimited).
+
 ## 8. Inventory Model
 
 | Quantity | Meaning |
@@ -183,6 +185,12 @@ DRAFT → APPROVED → SENT → PARTIALLY_RECEIVED → RECEIVED → CLOSED
 - Accepted stock becomes available on submission, but can be picked only after putaway.
 - Damaged goods are never available for sale.
 - A GRN with damaged or short items is reviewed by the Warehouse Manager.
+- **Putaway suggestion:** for each accepted item the system suggests a destination bin. Only active bins of the GRN's warehouse with enough free space qualify. Order of preference:
+  1. A bin already holding the same product and batch.
+  2. A bin already holding the same product.
+  3. An empty bin.
+  4. Any other bin with enough free space.
+- Staff may accept the suggestion or choose another bin. If no single bin can take the quantity, the system suggests a split across bins.
 
 ## 13. Stock Transfer
 
@@ -239,11 +247,26 @@ Stock is deducted at dispatch. Good returned items are added back; damaged ones 
 ## 16. Invoices and Payments
 
 - A challan and an invoice are created at dispatch.
-- Payment is recorded manually: cash, bank transfer or mobile banking, with a reference.
+- **Delivery challan document:** the challan can be downloaded as a PDF and printed. It shows the challan number, order number, date, warehouse, customer, delivery address, driver and vehicle, items with batch and quantity, and signature lines. It shows no prices. It is available after dispatch.
+- Staff (Sales Officer or Admin) record cash, bank transfer or mobile banking payments by hand. Bank transfer and mobile banking need a reference.
+- Invoices can also be paid online through Stripe Checkout. Customers can pay only through Stripe.
 - Invoice statuses: `UNPAID`, `PARTIALLY_PAID`, `PAID`, `VOID`.
 - A payment cannot exceed the outstanding balance.
 - An invoice of a returned order is voided. Money already paid is flagged for manual refund.
-- There is no online payment gateway in this version.
+
+### 16.1 Stripe Payments
+
+```text
+Start payment → PENDING → Stripe Checkout → signed webhook → SUCCEEDED or FAILED
+SUCCEEDED → PARTIALLY_REFUNDED → REFUNDED
+```
+
+- Only the signed Stripe webhook marks an online payment as paid, never the browser redirect.
+- The same payment request or webhook received twice must not charge or record twice.
+- A void invoice cannot be paid. If money arrives for a void invoice, or exceeds the balance, the invoice is flagged for refund.
+- A Sales Officer or Admin can refund a Stripe payment in full or in part. Customers cannot issue refunds.
+- Refunds of manual payments are handled outside the system.
+- The currency is set by `STRIPE_CURRENCY`. Without Stripe keys, online payment is unavailable and manual payment still works.
 
 ## 17. Stock Adjustment
 
@@ -267,12 +290,21 @@ Alerts appear in the app in real time. Low-stock and expiry alerts are also emai
 
 Reports: current stock, stock movement, dead stock (no sales in 90 days), expiry, purchases, sales and supplier performance. All can be exported to Excel or PDF.
 
+**Report charts:** report screens show a chart above the table, using the same filters as the table and covering all matching rows, not only the current page. The report response includes a `chart` object (`{ type, labels, series: [{ name, data }] }`) for the four charted reports.
+
+| Report | Chart |
+|---|---|
+| Stock movement | Quantity in and out over time |
+| Purchases | Purchase value over time |
+| Sales | Sales value over time |
+| Supplier performance | On-time and late deliveries by supplier |
+
 ```text
 forecast = average monthly sales of the last 3 complete months
 suggested order = max(0, forecast + safety stock − available − incoming)
 ```
 
-Products with less than 3 months of history show "not enough data". The system never places an order by itself.
+Products with less than 3 months of history show "not enough data". The system never approves or sends an order by itself. The AI Restock Agent may create draft orders only (section 34).
 
 ## 21. Media Storage
 
@@ -307,7 +339,7 @@ The backend must handle:
 
 ## 24. Database Architecture
 
-PostgreSQL with Drizzle ORM and drizzle-kit migrations.
+PostgreSQL with Prisma ORM and Prisma Migrate.
 
 ```text
 Access
@@ -317,7 +349,7 @@ Setup
 Catalog
     └── Product, ReorderLevel, Supplier, SupplierProduct, SupplierRating
 Inventory
-    └── Batch, Inventory, StockMovement
+    └── Batch, Inventory, StockReservation, StockMovement
 Purchasing
     └── PurchaseOrder, PurchaseOrderItem, GRN, GRNItem
 Transfer
@@ -330,6 +362,8 @@ Billing
     └── Invoice, Payment
 Communication
     └── Notification
+AI
+    └── AgentRun, AgentStep, Anomaly, CopilotConversation, CopilotMessage
 ```
 
 ## 25. Core Relationships
@@ -350,7 +384,7 @@ Driver ──── Shipments
 Base path: `/api/v1` (local: `http://localhost:5000/api/v1`)
 
 ```text
-Routes → Middleware → Controller → Service → Drizzle → PostgreSQL
+Routes → Middleware → Controller → Service → Prisma → PostgreSQL
 ```
 
 Middleware handles authentication, authorization, validation, uploads, rate limiting and errors. Controllers stay thin. Services hold business rules and transactions.
@@ -442,6 +476,7 @@ Access codes: **A** Admin, **PM** Purchase Manager, **WM** Warehouse Manager, **
 | GET | `/grns`, `/grns/:id` | A, PM, WM, WS | List, details |
 | PATCH | `/grns/:id/review` | WM | Review problem |
 | POST | `/grns/:id/putaway` | WM, WS | Confirm bins |
+| GET | `/grns/:id/putaway-suggestions` | WM, WS | Suggested bins with capacity, free space and split allocation |
 | POST | `/transfers` | WM, WS | Request |
 | GET | `/transfers`, `/transfers/:id` | A, WM, WS | List, details |
 | PATCH | `/transfers/:id/approve` | A, WM | Approve |
@@ -472,14 +507,40 @@ Access codes: **A** Admin, **PM** Purchase Manager, **WM** Warehouse Manager, **
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | GET | `/shipments`, `/shipments/:id` | A, WM, SO, DR, CUS | List, status history |
+| GET | `/shipments/:id/challan` | A, WM, WS, SO, DR, CUS | Challan PDF (after dispatch) |
 | PATCH | `/shipments/:id/status` | DR | In transit, out for delivery, failed |
 | POST | `/shipments/:id/proof` | DR | Upload proof, mark delivered |
 | PATCH | `/shipments/:id/reschedule` | A, WM | Dispatch again |
 | POST | `/shipments/:id/return` | WM | Check and restock |
 | GET | `/invoices`, `/invoices/:id` | A, SO, CUS | List, details |
 | GET | `/invoices/:id/pdf` | A, SO, CUS | Download |
-| POST | `/invoices/:id/payments` | A, SO | Record payment |
+| POST | `/invoices/:id/payments` | A, SO, CUS | Record payment or start Stripe Checkout (customers: Stripe only) |
+| POST | `/invoices/:id/payments/:paymentId/refund` | A, SO | Refund a Stripe payment |
 | GET | `/invoices/:id/payments` | A, SO, CUS | Payment history |
+
+### Payments (`/api/v1/payments`)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/` | A, SO | List payments |
+| GET | `/:id` | A, SO, CUS | Payment details |
+| POST | `/:id/refund` | A, SO | Refund a Stripe payment |
+| GET | `/stripe/config` | All | Public Stripe settings |
+| POST | `/stripe/webhook` | Stripe signature | Settle payments |
+
+### AI (`/api/v1/ai`)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/status` | All | Whether an AI model is configured |
+| GET | `/restock-agent/suggestions` | A, PM | Calculated restock suggestions |
+| POST | `/restock-agent/run` | A, PM | Run the agent |
+| GET | `/restock-agent/runs`, `/restock-agent/runs/:id` | A, PM | Run history and steps |
+| POST | `/anomalies/scan` | A, WM | Scan for anomalies |
+| GET | `/anomalies`, `/anomalies/:id` | A, WM | List, details |
+| PATCH | `/anomalies/:id/review` | A, WM | Confirm or mark false alarm |
+| POST | `/copilot/chat` | A, PM, WM, WS, SO | Ask a question |
+| GET | `/copilot/conversations`, `/copilot/conversations/:id` | A, PM, WM, WS, SO | Own conversations |
 
 ### Notifications, Reports and Analytics
 
@@ -523,6 +584,7 @@ Socket.IO rooms: `warehouse:{id}`, `order:{id}`, `user:{id}`. Access is checked 
 | `stock:updated` | warehouse | Stock or reservation changes |
 | `shipment:status` | order | Shipment status changes |
 | `notification:new` | user | New alert or approval |
+| `payment:updated` | user, order | Payment or refund changes |
 
 ## 29. Validation, Errors and Security
 
@@ -530,7 +592,9 @@ Socket.IO rooms: `warehouse:{id}`, `order:{id}`, `user:{id}`. Access is checked 
 - Errors: `400` invalid input, `401` unauthenticated, `403` forbidden, `404` missing, `409` duplicate, insufficient stock or wrong status.
 - Hash passwords, validate tokens, check ownership and warehouse scope.
 - Validate uploaded file type and size.
-- Rate limit login and password endpoints.
+- Rate limit login, password and AI endpoints.
+- Verify the signature of every Stripe webhook.
+- Keep Stripe and AI keys on the server only.
 
 ## 30. End-to-End Role Flows
 
@@ -626,4 +690,39 @@ The implementation must prioritise **business-rule correctness, data integrity, 
 
 ## 33. Out of Scope (First Version)
 
-Online payment, live GPS map, multiple companies, split shipments, returns after successful delivery, full accounting and native mobile apps.
+Live GPS map, multiple companies, split shipments, returns after successful delivery, full accounting and native mobile apps.
+
+## 34. AI Features
+
+The AI works inside the API through any OpenAI-compatible model. It reads only data the signed-in user may see and never approves, sends or changes stock. Numbers come from the system's own calculations, not from the model.
+
+### Restock Agent (Admin, Purchase Manager)
+
+- Suggests what to reorder and compares suppliers on price, lead time, fill rate, damage, punctuality and rating.
+- Runs manually or on a schedule and may create `DRAFT` purchase orders. Another user must approve them.
+- Every run keeps its status, summary and steps.
+- Without a model, calculated suggestions still work and no drafts are created.
+
+### Stock Anomaly Detection (Admin, Warehouse Manager)
+
+- Uses statistics, so it works without a model. Runs manually or on a schedule.
+- Looks for unusual adjustments, after-hours activity, supplier quality problems, transfer losses and sales spikes.
+- Each finding shows severity, value at stake and reasons. It is reviewed as `CONFIRMED` or `FALSE_ALARM`.
+- High-severity findings send a notification. A finding does not accuse any person.
+
+### Ops Copilot (all internal roles except Driver)
+
+- Answers questions about operations in English or Bangla and shows what it looked up.
+- It is read-only, saves each user's conversations and hides cost data from roles not allowed to see it.
+- Without a model, it reports that it is unavailable.
+
+## 35. Proposal Review (25 December 2026)
+
+Found by comparing the 12 proposal features with the backend and frontend code. Backend work is complete; the frontend lives in the separate `warehouse-frontend` repository.
+
+| # | Item | Feature | Backend | Frontend | Section |
+|---|---|---|---|---|---|
+| 1 | Suggest a putaway bin | 5. GRN and Putaway | [x] | [ ] | 12 |
+| 2 | Delivery challan PDF | 8. Pick-Pack-Dispatch | [x] | [ ] | 16 |
+| 3 | Charts on report screens | 11. Reports and Analytics | [x] | [ ] | 20 |
+| 4 | Used and free space per bin | 2. Location Mapping | [x] | [ ] | 7 |

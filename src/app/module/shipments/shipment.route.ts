@@ -34,6 +34,20 @@ router.get(
 	shipmentController.getShipment,
 );
 
+router.get(
+	"/:id/challan",
+	auth(
+		UserRole.ADMIN,
+		UserRole.WAREHOUSE_MANAGER,
+		UserRole.WAREHOUSE_STAFF,
+		UserRole.SALES_OFFICER,
+		UserRole.DRIVER,
+		UserRole.CUSTOMER,
+	),
+	validateRequest(shipmentValidation.shipmentIdSchema),
+	shipmentController.downloadChallan,
+);
+
 router.patch(
 	"/:id/status",
 	auth(UserRole.DRIVER),
