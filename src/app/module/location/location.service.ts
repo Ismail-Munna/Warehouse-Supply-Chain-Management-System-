@@ -4,6 +4,10 @@ import { LocationType, UserRole } from "../../../generated/prisma/enums.js";
 import { AppError } from "../../errors/AppError.js";
 import { prisma } from "../../lib/prisma.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
+import {
+	getBinFreeSpace,
+	getLocationUsedQuantities,
+} from "../../utils/inventory.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
 import type {
 	CreateLocationInput,
@@ -67,7 +71,7 @@ const listLocations = async (
 		[query.sortBy ?? "createdAt"]: query.sortOrder ?? "asc",
 	} as Prisma.LocationOrderByWithRelationInput;
 
-	const [total, data] = await Promise.all([
+	const [total, locations] = await Promise.all([
 		prisma.location.count({ where }),
 		prisma.location.findMany({
 			where,
@@ -80,6 +84,23 @@ const listLocations = async (
 			},
 		}),
 	]);
+
+	const binIds = locations
+		.filter((location) => location.type === LocationType.BIN)
+		.map((location) => location.id);
+	const usageMap = await getLocationUsedQuantities(prisma, binIds);
+
+	const data = locations.map((location) => {
+		const isBin = location.type === LocationType.BIN;
+		const usedQuantity = isBin ? (usageMap.get(location.id) ?? 0) : 0;
+		return {
+			...location,
+			usedQuantity,
+			freeSpace: isBin
+				? getBinFreeSpace(location.capacity, usedQuantity)
+				: null,
+		};
+	});
 
 	return { data, meta: buildMeta(page, limit, total) };
 };

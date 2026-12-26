@@ -31,7 +31,7 @@ const stock = catchAsync(async (req: Request, res: Response) => {
 });
 
 const movements = catchAsync(async (req: Request, res: Response) => {
-	const { data, meta } = await reportService.movementsReport(
+	const { data, meta, chart } = await reportService.movementsReport(
 		req.query as unknown as MovementsReportQuery,
 		requireUser(req),
 	);
@@ -41,6 +41,7 @@ const movements = catchAsync(async (req: Request, res: Response) => {
 		message: "Stock movement report retrieved successfully",
 		data,
 		meta,
+		chart,
 	});
 });
 
@@ -73,7 +74,7 @@ const expiry = catchAsync(async (req: Request, res: Response) => {
 });
 
 const purchases = catchAsync(async (req: Request, res: Response) => {
-	const { data, meta } = await reportService.purchasesReport(
+	const { data, meta, chart } = await reportService.purchasesReport(
 		req.query as unknown as PurchasesReportQuery,
 		requireUser(req),
 	);
@@ -83,11 +84,12 @@ const purchases = catchAsync(async (req: Request, res: Response) => {
 		message: "Purchase report retrieved successfully",
 		data,
 		meta,
+		chart,
 	});
 });
 
 const suppliers = catchAsync(async (req: Request, res: Response) => {
-	const { data, meta } = await reportService.suppliersReport(
+	const { data, meta, chart } = await reportService.suppliersReport(
 		req.query as unknown as SuppliersReportQuery,
 		requireUser(req),
 	);
@@ -97,11 +99,12 @@ const suppliers = catchAsync(async (req: Request, res: Response) => {
 		message: "Supplier performance report retrieved successfully",
 		data,
 		meta,
+		chart,
 	});
 });
 
 const sales = catchAsync(async (req: Request, res: Response) => {
-	const { data, meta } = await reportService.salesReport(
+	const { data, meta, chart } = await reportService.salesReport(
 		req.query as unknown as SalesReportQuery,
 		requireUser(req),
 	);
@@ -111,6 +114,7 @@ const sales = catchAsync(async (req: Request, res: Response) => {
 		message: "Sales report retrieved successfully",
 		data,
 		meta,
+		chart,
 	});
 });
 

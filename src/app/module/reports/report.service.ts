@@ -51,11 +51,93 @@ type ReportQuery = {
 	limit?: number;
 };
 
+type ReportChart = {
+	type: "line" | "bar";
+	labels: string[];
+	series: Array<{ name: string; data: number[] }>;
+};
+
 const dateOnly = (date: Date | null | undefined) =>
 	date ? date.toISOString().slice(0, 10) : "";
 
 const isoOrEmpty = (date: Date | null | undefined) =>
 	date ? date.toISOString() : "";
+
+const isOutboundMovement = (movement: {
+	type: MovementType;
+	referenceType: string | null;
+}) => {
+	if (
+		movement.type === MovementType.TRANSFER_OUT ||
+		movement.type === MovementType.DISPATCH
+	) {
+		return true;
+	}
+	if (movement.type === MovementType.ADJUSTMENT) {
+		return movement.referenceType === "ADJUSTMENT_DECREASE";
+	}
+	return false;
+};
+
+const buildMovementsChart = (
+	rows: Array<{
+		createdAt: Date;
+		type: MovementType;
+		quantity: number;
+		referenceType: string | null;
+	}>,
+): ReportChart => {
+	const totals = new Map<string, { in: number; out: number }>();
+	for (const row of rows) {
+		const label = dateOnly(row.createdAt);
+		const current = totals.get(label) ?? { in: 0, out: 0 };
+		if (isOutboundMovement(row)) {
+			current.out += row.quantity;
+		} else {
+			current.in += row.quantity;
+		}
+		totals.set(label, current);
+	}
+	const labels = [...totals.keys()].sort();
+	return {
+		type: "line",
+		labels,
+		series: [
+			{
+				name: "In",
+				data: labels.map((label) => totals.get(label)?.in ?? 0),
+			},
+			{
+				name: "Out",
+				data: labels.map((label) => totals.get(label)?.out ?? 0),
+			},
+		],
+	};
+};
+
+const buildDateSeriesChart = (
+	rows: Array<{ createdAt: Date; value: number }>,
+	seriesName: string,
+): ReportChart => {
+	const totals = new Map<string, number>();
+	for (const row of rows) {
+		const label = dateOnly(row.createdAt);
+		totals.set(label, (totals.get(label) ?? 0) + row.value);
+	}
+	const labels = [...totals.keys()].sort();
+	return {
+		type: "line",
+		labels,
+		series: [
+			{
+				name: seriesName,
+				data: labels.map((label) =>
+					Number((totals.get(label) ?? 0).toFixed(2)),
+				),
+			},
+		],
+	};
+};
 
 const paginateRows = (rows: Row[], query: ReportQuery, allRows: boolean) => {
 	if (allRows) {
@@ -230,7 +312,12 @@ const movementsReport = async (
 ) => {
 	assertReportAccess("movements", user);
 	const warehouseFilter = await resolveWarehouseFilter(user, query.warehouseId);
-	if (warehouseFilter.impossible) return emptyReport(allRows, query);
+	if (warehouseFilter.impossible) {
+		return {
+			...emptyReport(allRows, query),
+			chart: buildMovementsChart([]),
+		};
+	}
 
 	const where: Prisma.StockMovementWhereInput = {};
 	if (warehouseFilter.filter) where.warehouseId = warehouseFilter.filter;
@@ -268,7 +355,7 @@ const movementsReport = async (
 	const { page, limit, skip } = getPagination(query);
 	const orderBy = { createdAt: query.sortOrder ?? "desc" } as const;
 
-	const [total, rows] = await Promise.all([
+	const [total, rows, chartRows] = await Promise.all([
 		prisma.stockMovement.count({ where }),
 		prisma.stockMovement.findMany({
 			where,
@@ -283,6 +370,17 @@ const movementsReport = async (
 				createdBy: { select: { name: true } },
 			},
 		}),
+		allRows
+			? Promise.resolve([])
+			: prisma.stockMovement.findMany({
+					where,
+					select: {
+						createdAt: true,
+						type: true,
+						quantity: true,
+						referenceType: true,
+					},
+				}),
 	]);
 
 	const mapped: Row[] = rows.map((row) => ({
@@ -301,12 +399,15 @@ const movementsReport = async (
 		createdBy: row.createdBy.name,
 	}));
 
+	const chart = buildMovementsChart(allRows ? rows : chartRows);
+
 	return allRows
 		? {
 				data: mapped,
 				meta: buildMeta(1, Math.max(1, mapped.length), mapped.length),
+				chart,
 			}
-		: { data: mapped, meta: buildMeta(page, limit, total) };
+		: { data: mapped, meta: buildMeta(page, limit, total), chart };
 };
 
 const deadStockReport = async (
@@ -572,7 +673,7 @@ const purchasesReport = async (
 		];
 	}
 
-	const [total, rows] = await Promise.all([
+	const [total, rows, chartRows] = await Promise.all([
 		prisma.purchaseOrder.count({ where }),
 		prisma.purchaseOrder.findMany({
 			where,
@@ -586,6 +687,12 @@ const purchasesReport = async (
 				_count: { select: { items: true } },
 			},
 		}),
+		allRows
+			? Promise.resolve([])
+			: prisma.purchaseOrder.findMany({
+					where,
+					select: { createdAt: true, totalAmount: true },
+				}),
 	]);
 
 	const mapped: Row[] = rows.map((row) => ({
@@ -602,12 +709,21 @@ const purchasesReport = async (
 		supplierRating: row.supplierRating ?? "",
 	}));
 
+	const chart = buildDateSeriesChart(
+		(allRows ? rows : chartRows).map((row) => ({
+			createdAt: row.createdAt,
+			value: Number(row.totalAmount),
+		})),
+		"Purchase Value",
+	);
+
 	return allRows
 		? {
 				data: mapped,
 				meta: buildMeta(1, Math.max(1, mapped.length), mapped.length),
+				chart,
 			}
-		: { data: mapped, meta: buildMeta(page, limit, total) };
+		: { data: mapped, meta: buildMeta(page, limit, total), chart };
 };
 
 const suppliersReport = async (
@@ -749,7 +865,22 @@ const suppliersReport = async (
 		);
 	}
 
-	return paginateRows(rows, query, allRows);
+	const chart: ReportChart = {
+		type: "bar",
+		labels: rows.map((row) => String(row.companyName)),
+		series: [
+			{
+				name: "On Time",
+				data: rows.map((row) => Number(row.onTimeDeliveries)),
+			},
+			{
+				name: "Late",
+				data: rows.map((row) => Number(row.lateDeliveries)),
+			},
+		],
+	};
+
+	return { ...paginateRows(rows, query, allRows), chart };
 };
 
 const salesReport = async (
@@ -786,7 +917,7 @@ const salesReport = async (
 		];
 	}
 
-	const [total, rows] = await Promise.all([
+	const [total, rows, chartRows] = await Promise.all([
 		prisma.salesOrder.count({ where }),
 		prisma.salesOrder.findMany({
 			where,
@@ -799,6 +930,12 @@ const salesReport = async (
 				_count: { select: { items: true } },
 			},
 		}),
+		allRows
+			? Promise.resolve([])
+			: prisma.salesOrder.findMany({
+					where,
+					select: { createdAt: true, totalAmount: true },
+				}),
 	]);
 
 	const mapped: Row[] = rows.map((row) => ({
@@ -813,12 +950,21 @@ const salesReport = async (
 		deliveredAt: dateOnly(row.deliveredAt),
 	}));
 
+	const chart = buildDateSeriesChart(
+		(allRows ? rows : chartRows).map((row) => ({
+			createdAt: row.createdAt,
+			value: Number(row.totalAmount),
+		})),
+		"Sales Value",
+	);
+
 	return allRows
 		? {
 				data: mapped,
 				meta: buildMeta(1, Math.max(1, mapped.length), mapped.length),
+				chart,
 			}
-		: { data: mapped, meta: buildMeta(page, limit, total) };
+		: { data: mapped, meta: buildMeta(page, limit, total), chart };
 };
 
 const exportColumns: Record<ReportType, ExportColumn[]> = {

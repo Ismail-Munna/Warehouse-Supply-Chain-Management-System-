@@ -475,3 +475,39 @@ export const computeAvailableStock = async (
 		0,
 	);
 };
+
+/**
+ * Sums good and damaged stock per location, matching the bin capacity check.
+ */
+export const getLocationUsedQuantities = async (
+	db: Prisma.TransactionClient | typeof prisma,
+	locationIds: string[],
+): Promise<Map<string, number>> => {
+	if (locationIds.length === 0) return new Map();
+
+	const rows = await (db as Prisma.TransactionClient).inventory.groupBy({
+		by: ["locationId"],
+		where: { locationId: { in: locationIds } },
+		_sum: { quantityOnHand: true, quantityDamaged: true },
+	});
+
+	const usage = new Map<string, number>();
+	for (const row of rows) {
+		usage.set(
+			row.locationId,
+			(row._sum.quantityOnHand ?? 0) + (row._sum.quantityDamaged ?? 0),
+		);
+	}
+	return usage;
+};
+
+/**
+ * Returns remaining capacity for a bin, or null when capacity is unlimited.
+ */
+export const getBinFreeSpace = (
+	capacity: number | null | undefined,
+	usedQuantity: number,
+) => {
+	if (capacity === null || capacity === undefined) return null;
+	return Math.max(0, capacity - usedQuantity);
+};

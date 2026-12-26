@@ -2,6 +2,7 @@ import httpStatus from "http-status";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import {
 	GRNStatus,
+	LocationType,
 	PurchaseOrderStatus,
 	UserRole,
 	UserStatus,
@@ -11,7 +12,11 @@ import { prisma } from "../../lib/prisma.js";
 import { emitToWarehouse } from "../../lib/socket.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
 import { refreshLowStockAlert } from "../../utils/alerts.js";
-import { addStock } from "../../utils/inventory.js";
+import {
+	addStock,
+	getBinFreeSpace,
+	getLocationUsedQuantities,
+} from "../../utils/inventory.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
 import { generateDocNumber } from "../../utils/sequence.js";
 import { isDateOnlyInPast } from "../../utils/validation.js";
@@ -587,6 +592,203 @@ const reviewGrn = async (
 	return attachPutawaySummary(updated);
 };
 
+const getPutawaySuggestions = async (id: string, user: RequestUser) => {
+	const grn = await prisma.gRN.findUnique({
+		where: { id },
+		include: {
+			warehouse: { select: { id: true, name: true, code: true } },
+			items: {
+				include: {
+					product: { select: { id: true, name: true, sku: true } },
+					batch: {
+						select: { id: true, batchNumber: true, expiryDate: true },
+					},
+				},
+			},
+		},
+	});
+	if (!grn) {
+		throw new AppError(httpStatus.NOT_FOUND, "GRN not found");
+	}
+
+	await assertGrnScope(grn, user);
+
+	const pendingItems = grn.items.filter(
+		(item) =>
+			item.acceptedQuantity > 0 && !item.putawayAt && !item.locationId,
+	);
+
+	const bins = await prisma.location.findMany({
+		where: {
+			warehouseId: grn.warehouseId,
+			type: LocationType.BIN,
+			isActive: true,
+		},
+		orderBy: { code: "asc" },
+		select: { id: true, code: true, type: true, capacity: true },
+	});
+
+	const binIds = bins.map((bin) => bin.id);
+	const productIds = Array.from(
+		new Set(pendingItems.map((item) => item.productId)),
+	);
+	const [usageMap, storedRows] =
+		binIds.length > 0 && productIds.length > 0
+			? await Promise.all([
+					getLocationUsedQuantities(prisma, binIds),
+					prisma.inventory.findMany({
+						where: {
+							locationId: { in: binIds },
+							productId: { in: productIds },
+							OR: [
+								{ quantityOnHand: { gt: 0 } },
+								{ quantityDamaged: { gt: 0 } },
+							],
+						},
+						select: { locationId: true, productId: true, batchId: true },
+					}),
+				])
+			: [new Map<string, number>(), []];
+
+	const storedByLocation = new Map<
+		string,
+		Array<{ productId: string; batchId: string | null }>
+	>();
+	for (const row of storedRows) {
+		const existing = storedByLocation.get(row.locationId) ?? [];
+		existing.push({ productId: row.productId, batchId: row.batchId });
+		storedByLocation.set(row.locationId, existing);
+	}
+
+	const items = pendingItems.map((item) => {
+		const candidates = bins
+			.map((bin) => {
+				const usedQuantity = usageMap.get(bin.id) ?? 0;
+				const freeSpace = getBinFreeSpace(bin.capacity, usedQuantity);
+				const stored = storedByLocation.get(bin.id) ?? [];
+				const holdsProduct = stored.some(
+					(row) => row.productId === item.productId,
+				);
+				const holdsSameBatch =
+					Boolean(item.batchId) &&
+					stored.some(
+						(row) =>
+							row.productId === item.productId &&
+							row.batchId === item.batchId,
+					);
+
+				let priority: number;
+				let reason:
+					| "SAME_PRODUCT_BATCH"
+					| "SAME_PRODUCT"
+					| "EMPTY_BIN"
+					| "ANY_BIN";
+				if (holdsSameBatch) {
+					priority = 1;
+					reason = "SAME_PRODUCT_BATCH";
+				} else if (holdsProduct) {
+					priority = 2;
+					reason = "SAME_PRODUCT";
+				} else if (usedQuantity === 0) {
+					priority = 3;
+					reason = "EMPTY_BIN";
+				} else {
+					priority = 4;
+					reason = "ANY_BIN";
+				}
+
+				return {
+					locationId: bin.id,
+					code: bin.code,
+					type: bin.type,
+					capacity: bin.capacity,
+					usedQuantity,
+					freeSpace,
+					priority,
+					reason,
+					effectiveFree:
+						freeSpace === null ? Number.POSITIVE_INFINITY : freeSpace,
+				};
+			})
+			.filter((candidate) => candidate.effectiveFree > 0)
+			.sort(
+				(left, right) =>
+					left.priority - right.priority || left.code.localeCompare(right.code),
+			);
+
+		const mapSuggestion = (
+			candidate: (typeof candidates)[number],
+			suggestedQuantity: number,
+		) => ({
+			locationId: candidate.locationId,
+			code: candidate.code,
+			type: candidate.type,
+			priority: candidate.priority,
+			reason: candidate.reason,
+			capacity: candidate.capacity,
+			usedQuantity: candidate.usedQuantity,
+			freeSpace: candidate.freeSpace,
+			suggestedQuantity,
+		});
+
+		const singleBin = candidates.find(
+			(candidate) => candidate.effectiveFree >= item.acceptedQuantity,
+		);
+
+		if (singleBin) {
+			return {
+				grnItemId: item.id,
+				productId: item.productId,
+				productName: item.product.name,
+				productSku: item.product.sku,
+				batchId: item.batchId,
+				batchNumber: item.batchNumber ?? item.batch?.batchNumber ?? null,
+				expiryDate: item.expiryDate,
+				acceptedQuantity: item.acceptedQuantity,
+				canFulfill: true,
+				requiresSplit: false,
+				unallocatedQuantity: 0,
+				suggestions: [mapSuggestion(singleBin, item.acceptedQuantity)],
+			};
+		}
+
+		let remaining = item.acceptedQuantity;
+		const suggestions: ReturnType<typeof mapSuggestion>[] = [];
+		for (const candidate of candidates) {
+			if (remaining <= 0) break;
+			const quantity = Math.min(candidate.effectiveFree, remaining);
+			if (quantity <= 0) continue;
+			suggestions.push(mapSuggestion(candidate, quantity));
+			remaining -= quantity;
+		}
+
+		return {
+			grnItemId: item.id,
+			productId: item.productId,
+			productName: item.product.name,
+			productSku: item.product.sku,
+			batchId: item.batchId,
+			batchNumber: item.batchNumber ?? item.batch?.batchNumber ?? null,
+			expiryDate: item.expiryDate,
+			acceptedQuantity: item.acceptedQuantity,
+			canFulfill: remaining === 0,
+			requiresSplit: suggestions.length > 1,
+			unallocatedQuantity: remaining,
+			suggestions,
+		};
+	});
+
+	return {
+		grnId: grn.id,
+		grnNumber: grn.grnNumber,
+		warehouseId: grn.warehouseId,
+		warehouse: grn.warehouse,
+		status: grn.status,
+		requiresReview: grn.requiresReview,
+		items,
+	};
+};
+
 const putawayGrn = async (
 	id: string,
 	payload: PutawayInput,
@@ -759,5 +961,6 @@ export const grnService = {
 	getGrnById,
 	createGrn,
 	reviewGrn,
+	getPutawaySuggestions,
 	putawayGrn,
 };

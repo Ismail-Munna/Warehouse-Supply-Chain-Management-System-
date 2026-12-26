@@ -37,6 +37,17 @@ const getShipment = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const downloadChallan = catchAsync(async (req: Request, res: Response) => {
+	const { fileName, buffer } = await shipmentService.buildChallanPdf(
+		req.params.id as string,
+		requireUser(req),
+	);
+
+	res.setHeader("Content-Type", "application/pdf");
+	res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+	res.send(buffer);
+});
+
 const updateShipmentStatus = catchAsync(async (req: Request, res: Response) => {
 	const result = await shipmentService.updateShipmentStatus(
 		req.params.id as string,
@@ -117,6 +128,7 @@ const returnShipment = catchAsync(async (req: Request, res: Response) => {
 export const shipmentController = {
 	listShipments,
 	getShipment,
+	downloadChallan,
 	updateShipmentStatus,
 	uploadProof,
 	rescheduleShipment,
