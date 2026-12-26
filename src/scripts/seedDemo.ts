@@ -2,6 +2,9 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import config from "../app/config/index.js";
 import { prisma } from "../app/lib/prisma.js";
+import type { RequestUser } from "../app/middleware/checkAuth.js";
+import { salesOrderService } from "../app/module/sales-orders/salesOrder.service.js";
+import { transferService } from "../app/module/transfers/transfer.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import {
 	GRNStatus,
@@ -27,6 +30,7 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEKS = 26;
+const EMPTY_BIN_CAPACITY = 200;
 const PASSWORD = process.env.DEMO_PASSWORD || "Demo@12345";
 const now = new Date();
 const todayUtc = Date.UTC(
@@ -159,35 +163,45 @@ const main = async () => {
 				createdAt: longAgo,
 			},
 		});
-		const zone = await prisma.location.create({
-			data: { warehouseId: warehouse.id, type: LocationType.ZONE, code: "Z1" },
-		});
-		const rack = await prisma.location.create({
-			data: {
-				warehouseId: warehouse.id,
-				parentId: zone.id,
-				type: LocationType.RACK,
-				code: "Z1-R1",
-			},
-		});
-		const shelf = await prisma.location.create({
-			data: {
-				warehouseId: warehouse.id,
-				parentId: rack.id,
-				type: LocationType.SHELF,
-				code: "Z1-R1-S1",
-			},
-		});
-		const bin = await prisma.location.create({
-			data: {
-				warehouseId: warehouse.id,
-				parentId: shelf.id,
-				type: LocationType.BIN,
-				code: "Z1-R1-S1-B1",
-				capacity: null,
-			},
-		});
-		return { warehouse, bin };
+		// Two zones, three racks each, three shelves per rack, two bins per shelf.
+		const bins: Array<{ id: string }> = [];
+		const add = (type: LocationType, name: string, parentId?: string) =>
+			prisma.location.create({
+				data: {
+					warehouseId: warehouse.id,
+					parentId,
+					type,
+					code: name,
+					capacity: type === LocationType.BIN ? EMPTY_BIN_CAPACITY : null,
+				},
+				select: { id: true },
+			});
+		for (const z of [1, 2]) {
+			const zone = await add(LocationType.ZONE, `Z${z}`);
+			for (const r of [1, 2, 3]) {
+				const rackCode = `Z${z}-R${r}`;
+				const rack = await add(LocationType.RACK, rackCode, zone.id);
+				for (const s of [1, 2, 3]) {
+					const shelfCode = `${rackCode}-S${s}`;
+					const shelf = await add(LocationType.SHELF, shelfCode, rack.id);
+					for (const b of [1, 2]) {
+						bins.push(
+							await add(LocationType.BIN, `${shelfCode}-B${b}`, shelf.id),
+						);
+					}
+				}
+			}
+		}
+		// Each product has its own bin, spread over the floor.
+		const homes = new Map<string, string>();
+		const binFor = (productId: string) => {
+			const known = homes.get(productId);
+			if (known) return known;
+			const bin = bins[(homes.size * 7) % bins.length].id;
+			homes.set(productId, bin);
+			return bin;
+		};
+		return { warehouse, binFor };
 	};
 	const dhk = await makeWarehouse("DHK", "Dhaka Central", "Dhaka");
 	const ctg = await makeWarehouse("CTG", "Chattogram Hub", "Chattogram");
@@ -367,7 +381,10 @@ const main = async () => {
 		},
 	];
 
-	const products = [];
+	const products: Array<{
+		product: { id: string; name: string };
+		spec: (typeof specs)[number];
+	}> = [];
 	for (const spec of specs) {
 		const product = await prisma.product.create({
 			data: {
@@ -533,7 +550,7 @@ const main = async () => {
 			type: m.type,
 			productId: m.productId,
 			warehouseId: m.site.warehouse.id,
-			locationId: m.site.bin.id,
+			locationId: m.site.binFor(m.productId),
 			batchId: batchOf.get(key) ?? null,
 			quantity: m.quantity,
 			createdAt: m.createdAt,
@@ -764,7 +781,7 @@ const main = async () => {
 					shortQuantity: line.short,
 					batchId:
 						batchOf.get(`${site.warehouse.id}:${line.item.productId}`) ?? null,
-					locationId: site.bin.id,
+					locationId: site.binFor(line.item.productId),
 					putawayById: rahim.id,
 					putawayAt: receivedAt,
 					createdAt: receivedAt,
@@ -961,7 +978,7 @@ const main = async () => {
 			}
 			inventoryRows.push({
 				warehouseId: site.warehouse.id,
-				locationId: site.bin.id,
+				locationId: site.binFor(product.id),
 				productId: product.id,
 				batchId: batchOf.get(key) ?? null,
 				quantityOnHand: target,
@@ -969,6 +986,24 @@ const main = async () => {
 		}
 	}
 	await prisma.inventory.createMany({ data: inventoryRows });
+	// Bins from a third full to nearly full, so the floor view has variety.
+	const FILL = [0.35, 0.55, 0.72, 0.88, 0.96];
+	const inBin = new Map<string, number>();
+	for (const row of inventoryRows) {
+		inBin.set(
+			row.locationId,
+			(inBin.get(row.locationId) ?? 0) + (row.quantityOnHand ?? 0),
+		);
+	}
+	for (const [index, [id, units]] of [...inBin].entries()) {
+		await prisma.location.update({
+			where: { id },
+			data: {
+				// 30 more for the short-dated tea added below.
+				capacity: Math.max(100, Math.ceil(units / FILL[index % 5]) + 30),
+			},
+		});
+	}
 
 	// A short-dated tea batch in Dhaka, for expiry questions.
 	const tea = products.find(({ spec }) => spec.sku === "TEA-BLK-1K")?.product;
@@ -984,7 +1019,7 @@ const main = async () => {
 		await prisma.inventory.create({
 			data: {
 				warehouseId: dhk.warehouse.id,
-				locationId: dhk.bin.id,
+				locationId: dhk.binFor(tea.id),
 				productId: tea.id,
 				batchId: shortBatch.id,
 				quantityOnHand: 24,
@@ -1008,6 +1043,81 @@ const main = async () => {
 		await prisma.stockMovement.createMany({
 			data: movements.slice(index, index + 1000),
 		});
+	}
+
+	// Open work, so each role has something on its task list. Made with the real
+	// services, so stock is reserved the way the app does it.
+	const seller = { ...sales, userId: sales.id } as unknown as RequestUser;
+	const mover = { ...rahim, userId: rahim.id } as unknown as RequestUser;
+	const bySku = (sku: string) => {
+		const found = products.find(({ spec }) => spec.sku === sku);
+		if (!found) throw new Error(`Demo product ${sku} is missing`);
+		return found.product.id;
+	};
+	const baskets = [
+		{
+			confirm: true,
+			lines: {
+				"WTR-500-24": 12,
+				"SOAP-LUX-100": 48,
+				"ATTA-50": 4,
+				"TEA-BLK-1K": 6,
+			},
+		},
+		{
+			confirm: true,
+			lines: { "SOAP-LUX-100": 60, "WTR-500-24": 10, "SUG-WHT-50": 2 },
+		},
+		{ confirm: false, lines: { "WTR-500-24": 20 } },
+		{ confirm: false, lines: { "SOAP-LUX-100": 24, "TEA-BLK-1K": 4 } },
+		{ confirm: false, lines: { "ATTA-50": 3 } },
+	];
+	for (const [index, basket] of baskets.entries()) {
+		const order = await salesOrderService.createSalesOrder(
+			{
+				customerId: customers[index % customers.length].id,
+				warehouseId: dhk.warehouse.id,
+				items: Object.entries(basket.lines).map(([sku, quantity]) => ({
+					productId: bySku(sku),
+					quantity,
+				})),
+			},
+			seller,
+		);
+		if (basket.confirm) {
+			await salesOrderService.confirmSalesOrder(order.id, undefined, seller);
+		}
+	}
+	await transferService.createTransfer(
+		{
+			sourceWarehouseId: dhk.warehouse.id,
+			destinationWarehouseId: ctg.warehouse.id,
+			items: [
+				{
+					productId: bySku("WTR-500-24"),
+					quantity: 15,
+					batchId: batchOf.get(`${dhk.warehouse.id}:${bySku("WTR-500-24")}`),
+				},
+			],
+		},
+		mover,
+	);
+
+	// Mark what is already below its reorder level, without sending alerts.
+	const levels = await prisma.reorderLevel.findMany();
+	for (const level of levels) {
+		const stock = await prisma.inventory.aggregate({
+			where: { productId: level.productId, warehouseId: level.warehouseId },
+			_sum: { quantityOnHand: true, quantityReserved: true },
+		});
+		const free =
+			(stock._sum.quantityOnHand ?? 0) - (stock._sum.quantityReserved ?? 0);
+		if (free < level.reorderLevel) {
+			await prisma.reorderLevel.update({
+				where: { id: level.id },
+				data: { lowStockAlertActive: true },
+			});
+		}
 	}
 
 	console.log(

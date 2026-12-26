@@ -36,4 +36,5 @@ model SalesOrder {
   @@index([customerId, status])
   @@index([warehouseId, status])
   @@index([status])
+  @@index([createdAt])
 }

@@ -1,0 +1,13 @@
+// One scan while picking. The key lets a phone that was offline send the same
+// scan again without counting it twice.
+model PickScan {
+  id               String   @id @default(uuid())
+  salesOrderId     String
+  salesOrderItemId String
+  quantity         Int
+  scannedById      String
+  idempotencyKey   String   @unique @db.VarChar(255)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([salesOrderId])
+}

@@ -8,6 +8,8 @@ type RateLimitOptions = {
 	windowSeconds: number;
 	max: number;
 	keyPrefix: string;
+	/** Count per signed-in user instead of per address. Needs auth() first. */
+	perUser?: boolean;
 };
 
 /**
@@ -17,8 +19,12 @@ type RateLimitOptions = {
 export const rateLimit = (options: RateLimitOptions) => {
 	return catchAsync(
 		async (req: Request, _res: Response, next: NextFunction) => {
-			const ip = req.ip || req.socket.remoteAddress || "unknown";
-			const key = `ratelimit:${options.keyPrefix}:${ip}`;
+			const who =
+				(options.perUser && req.user?.userId) ||
+				req.ip ||
+				req.socket.remoteAddress ||
+				"unknown";
+			const key = `ratelimit:${options.keyPrefix}:${who}`;
 
 			const count = await redisClient.incr(key);
 			if (count === 1) {

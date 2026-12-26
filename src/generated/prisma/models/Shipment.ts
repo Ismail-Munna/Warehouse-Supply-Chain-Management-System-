@@ -29,11 +29,17 @@ export type AggregateShipment = {
 export type ShipmentAvgAggregateOutputType = {
   rescheduleCount: number | null
   version: number | null
+  lastLatitude: number | null
+  lastLongitude: number | null
+  lastAccuracy: number | null
 }
 
 export type ShipmentSumAggregateOutputType = {
   rescheduleCount: number | null
   version: number | null
+  lastLatitude: number | null
+  lastLongitude: number | null
+  lastAccuracy: number | null
 }
 
 export type ShipmentMinAggregateOutputType = {
@@ -55,6 +61,10 @@ export type ShipmentMinAggregateOutputType = {
   returnCheckedById: string | null
   returnNote: string | null
   version: number | null
+  lastLatitude: number | null
+  lastLongitude: number | null
+  lastAccuracy: number | null
+  lastLocationAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -78,6 +88,10 @@ export type ShipmentMaxAggregateOutputType = {
   returnCheckedById: string | null
   returnNote: string | null
   version: number | null
+  lastLatitude: number | null
+  lastLongitude: number | null
+  lastAccuracy: number | null
+  lastLocationAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -101,6 +115,10 @@ export type ShipmentCountAggregateOutputType = {
   returnCheckedById: number
   returnNote: number
   version: number
+  lastLatitude: number
+  lastLongitude: number
+  lastAccuracy: number
+  lastLocationAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -110,11 +128,17 @@ export type ShipmentCountAggregateOutputType = {
 export type ShipmentAvgAggregateInputType = {
   rescheduleCount?: true
   version?: true
+  lastLatitude?: true
+  lastLongitude?: true
+  lastAccuracy?: true
 }
 
 export type ShipmentSumAggregateInputType = {
   rescheduleCount?: true
   version?: true
+  lastLatitude?: true
+  lastLongitude?: true
+  lastAccuracy?: true
 }
 
 export type ShipmentMinAggregateInputType = {
@@ -136,6 +160,10 @@ export type ShipmentMinAggregateInputType = {
   returnCheckedById?: true
   returnNote?: true
   version?: true
+  lastLatitude?: true
+  lastLongitude?: true
+  lastAccuracy?: true
+  lastLocationAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -159,6 +187,10 @@ export type ShipmentMaxAggregateInputType = {
   returnCheckedById?: true
   returnNote?: true
   version?: true
+  lastLatitude?: true
+  lastLongitude?: true
+  lastAccuracy?: true
+  lastLocationAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -182,6 +214,10 @@ export type ShipmentCountAggregateInputType = {
   returnCheckedById?: true
   returnNote?: true
   version?: true
+  lastLatitude?: true
+  lastLongitude?: true
+  lastAccuracy?: true
+  lastLocationAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -292,6 +328,10 @@ export type ShipmentGroupByOutputType = {
   returnCheckedById: string | null
   returnNote: string | null
   version: number
+  lastLatitude: number | null
+  lastLongitude: number | null
+  lastAccuracy: number | null
+  lastLocationAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: ShipmentCountAggregateOutputType | null
@@ -338,6 +378,10 @@ export type ShipmentWhereInput = {
   returnCheckedById?: Prisma.StringNullableFilter<"Shipment"> | string | null
   returnNote?: Prisma.StringNullableFilter<"Shipment"> | string | null
   version?: Prisma.IntFilter<"Shipment"> | number
+  lastLatitude?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastLongitude?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastAccuracy?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastLocationAt?: Prisma.DateTimeNullableFilter<"Shipment"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Shipment"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Shipment"> | Date | string
   salesOrder?: Prisma.XOR<Prisma.SalesOrderScalarRelationFilter, Prisma.SalesOrderWhereInput>
@@ -366,6 +410,10 @@ export type ShipmentOrderByWithRelationInput = {
   returnCheckedById?: Prisma.SortOrderInput | Prisma.SortOrder
   returnNote?: Prisma.SortOrderInput | Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastLocationAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   salesOrder?: Prisma.SalesOrderOrderByWithRelationInput
@@ -397,6 +445,10 @@ export type ShipmentWhereUniqueInput = Prisma.AtLeast<{
   returnCheckedById?: Prisma.StringNullableFilter<"Shipment"> | string | null
   returnNote?: Prisma.StringNullableFilter<"Shipment"> | string | null
   version?: Prisma.IntFilter<"Shipment"> | number
+  lastLatitude?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastLongitude?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastAccuracy?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastLocationAt?: Prisma.DateTimeNullableFilter<"Shipment"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Shipment"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Shipment"> | Date | string
   salesOrder?: Prisma.XOR<Prisma.SalesOrderScalarRelationFilter, Prisma.SalesOrderWhereInput>
@@ -425,6 +477,10 @@ export type ShipmentOrderByWithAggregationInput = {
   returnCheckedById?: Prisma.SortOrderInput | Prisma.SortOrder
   returnNote?: Prisma.SortOrderInput | Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastLocationAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ShipmentCountOrderByAggregateInput
@@ -456,6 +512,10 @@ export type ShipmentScalarWhereWithAggregatesInput = {
   returnCheckedById?: Prisma.StringNullableWithAggregatesFilter<"Shipment"> | string | null
   returnNote?: Prisma.StringNullableWithAggregatesFilter<"Shipment"> | string | null
   version?: Prisma.IntWithAggregatesFilter<"Shipment"> | number
+  lastLatitude?: Prisma.FloatNullableWithAggregatesFilter<"Shipment"> | number | null
+  lastLongitude?: Prisma.FloatNullableWithAggregatesFilter<"Shipment"> | number | null
+  lastAccuracy?: Prisma.FloatNullableWithAggregatesFilter<"Shipment"> | number | null
+  lastLocationAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Shipment"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Shipment"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Shipment"> | Date | string
 }
@@ -476,6 +536,10 @@ export type ShipmentCreateInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   salesOrder: Prisma.SalesOrderCreateNestedOneWithoutShipmentInput
@@ -504,6 +568,10 @@ export type ShipmentUncheckedCreateInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedCreateNestedManyWithoutShipmentInput
@@ -526,6 +594,10 @@ export type ShipmentUpdateInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   salesOrder?: Prisma.SalesOrderUpdateOneRequiredWithoutShipmentNestedInput
@@ -554,6 +626,10 @@ export type ShipmentUncheckedUpdateInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedUpdateManyWithoutShipmentNestedInput
@@ -579,6 +655,10 @@ export type ShipmentCreateManyInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -599,6 +679,10 @@ export type ShipmentUpdateManyMutationInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -622,6 +706,10 @@ export type ShipmentUncheckedUpdateManyInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -650,6 +738,10 @@ export type ShipmentCountOrderByAggregateInput = {
   returnCheckedById?: Prisma.SortOrder
   returnNote?: Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrder
+  lastLocationAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -657,6 +749,9 @@ export type ShipmentCountOrderByAggregateInput = {
 export type ShipmentAvgOrderByAggregateInput = {
   rescheduleCount?: Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrder
 }
 
 export type ShipmentMaxOrderByAggregateInput = {
@@ -678,6 +773,10 @@ export type ShipmentMaxOrderByAggregateInput = {
   returnCheckedById?: Prisma.SortOrder
   returnNote?: Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrder
+  lastLocationAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -701,6 +800,10 @@ export type ShipmentMinOrderByAggregateInput = {
   returnCheckedById?: Prisma.SortOrder
   returnNote?: Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrder
+  lastLocationAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -708,6 +811,9 @@ export type ShipmentMinOrderByAggregateInput = {
 export type ShipmentSumOrderByAggregateInput = {
   rescheduleCount?: Prisma.SortOrder
   version?: Prisma.SortOrder
+  lastLatitude?: Prisma.SortOrder
+  lastLongitude?: Prisma.SortOrder
+  lastAccuracy?: Prisma.SortOrder
 }
 
 export type ShipmentScalarRelationFilter = {
@@ -779,6 +885,14 @@ export type EnumShipmentStatusFieldUpdateOperationsInput = {
 
 export type NullableEnumProofTypeFieldUpdateOperationsInput = {
   set?: $Enums.ProofType | null
+}
+
+export type NullableFloatFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
 }
 
 export type ShipmentCreateNestedOneWithoutStatusHistoryInput = {
@@ -895,6 +1009,10 @@ export type ShipmentCreateWithoutInvoiceInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   salesOrder: Prisma.SalesOrderCreateNestedOneWithoutShipmentInput
@@ -922,6 +1040,10 @@ export type ShipmentUncheckedCreateWithoutInvoiceInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedCreateNestedManyWithoutShipmentInput
@@ -959,6 +1081,10 @@ export type ShipmentUpdateWithoutInvoiceInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   salesOrder?: Prisma.SalesOrderUpdateOneRequiredWithoutShipmentNestedInput
@@ -986,6 +1112,10 @@ export type ShipmentUncheckedUpdateWithoutInvoiceInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedUpdateManyWithoutShipmentNestedInput
@@ -1007,6 +1137,10 @@ export type ShipmentCreateWithoutSalesOrderInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   driver?: Prisma.UserCreateNestedOneWithoutShipmentsAsDriverInput
@@ -1033,6 +1167,10 @@ export type ShipmentUncheckedCreateWithoutSalesOrderInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedCreateNestedManyWithoutShipmentInput
@@ -1071,6 +1209,10 @@ export type ShipmentUpdateWithoutSalesOrderInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   driver?: Prisma.UserUpdateOneWithoutShipmentsAsDriverNestedInput
@@ -1097,6 +1239,10 @@ export type ShipmentUncheckedUpdateWithoutSalesOrderInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedUpdateManyWithoutShipmentNestedInput
@@ -1119,6 +1265,10 @@ export type ShipmentCreateWithoutStatusHistoryInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   salesOrder: Prisma.SalesOrderCreateNestedOneWithoutShipmentInput
@@ -1146,6 +1296,10 @@ export type ShipmentUncheckedCreateWithoutStatusHistoryInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutShipmentInput
@@ -1183,6 +1337,10 @@ export type ShipmentUpdateWithoutStatusHistoryInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   salesOrder?: Prisma.SalesOrderUpdateOneRequiredWithoutShipmentNestedInput
@@ -1210,6 +1368,10 @@ export type ShipmentUncheckedUpdateWithoutStatusHistoryInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutShipmentNestedInput
@@ -1231,6 +1393,10 @@ export type ShipmentCreateWithoutDriverInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   salesOrder: Prisma.SalesOrderCreateNestedOneWithoutShipmentInput
@@ -1257,6 +1423,10 @@ export type ShipmentUncheckedCreateWithoutDriverInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedCreateNestedManyWithoutShipmentInput
@@ -1289,6 +1459,10 @@ export type ShipmentCreateWithoutReturnCheckedByInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   salesOrder: Prisma.SalesOrderCreateNestedOneWithoutShipmentInput
@@ -1315,6 +1489,10 @@ export type ShipmentUncheckedCreateWithoutReturnCheckedByInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedCreateNestedManyWithoutShipmentInput
@@ -1369,6 +1547,10 @@ export type ShipmentScalarWhereInput = {
   returnCheckedById?: Prisma.StringNullableFilter<"Shipment"> | string | null
   returnNote?: Prisma.StringNullableFilter<"Shipment"> | string | null
   version?: Prisma.IntFilter<"Shipment"> | number
+  lastLatitude?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastLongitude?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastAccuracy?: Prisma.FloatNullableFilter<"Shipment"> | number | null
+  lastLocationAt?: Prisma.DateTimeNullableFilter<"Shipment"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Shipment"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Shipment"> | Date | string
 }
@@ -1407,6 +1589,10 @@ export type ShipmentCreateManyDriverInput = {
   returnCheckedById?: string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1429,6 +1615,10 @@ export type ShipmentCreateManyReturnCheckedByInput = {
   returnedAt?: Date | string | null
   returnNote?: string | null
   version?: number
+  lastLatitude?: number | null
+  lastLongitude?: number | null
+  lastAccuracy?: number | null
+  lastLocationAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1449,6 +1639,10 @@ export type ShipmentUpdateWithoutDriverInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   salesOrder?: Prisma.SalesOrderUpdateOneRequiredWithoutShipmentNestedInput
@@ -1475,6 +1669,10 @@ export type ShipmentUncheckedUpdateWithoutDriverInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedUpdateManyWithoutShipmentNestedInput
@@ -1499,6 +1697,10 @@ export type ShipmentUncheckedUpdateManyWithoutDriverInput = {
   returnCheckedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1519,6 +1721,10 @@ export type ShipmentUpdateWithoutReturnCheckedByInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   salesOrder?: Prisma.SalesOrderUpdateOneRequiredWithoutShipmentNestedInput
@@ -1545,6 +1751,10 @@ export type ShipmentUncheckedUpdateWithoutReturnCheckedByInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.ShipmentStatusHistoryUncheckedUpdateManyWithoutShipmentNestedInput
@@ -1569,6 +1779,10 @@ export type ShipmentUncheckedUpdateManyWithoutReturnCheckedByInput = {
   returnedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   returnNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   version?: Prisma.IntFieldUpdateOperationsInput | number
+  lastLatitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLongitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastAccuracy?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLocationAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1623,6 +1837,10 @@ export type ShipmentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   returnCheckedById?: boolean
   returnNote?: boolean
   version?: boolean
+  lastLatitude?: boolean
+  lastLongitude?: boolean
+  lastAccuracy?: boolean
+  lastLocationAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   salesOrder?: boolean | Prisma.SalesOrderDefaultArgs<ExtArgs>
@@ -1652,6 +1870,10 @@ export type ShipmentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   returnCheckedById?: boolean
   returnNote?: boolean
   version?: boolean
+  lastLatitude?: boolean
+  lastLongitude?: boolean
+  lastAccuracy?: boolean
+  lastLocationAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   salesOrder?: boolean | Prisma.SalesOrderDefaultArgs<ExtArgs>
@@ -1678,6 +1900,10 @@ export type ShipmentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   returnCheckedById?: boolean
   returnNote?: boolean
   version?: boolean
+  lastLatitude?: boolean
+  lastLongitude?: boolean
+  lastAccuracy?: boolean
+  lastLocationAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   salesOrder?: boolean | Prisma.SalesOrderDefaultArgs<ExtArgs>
@@ -1704,11 +1930,15 @@ export type ShipmentSelectScalar = {
   returnCheckedById?: boolean
   returnNote?: boolean
   version?: boolean
+  lastLatitude?: boolean
+  lastLongitude?: boolean
+  lastAccuracy?: boolean
+  lastLocationAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ShipmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "shipmentNumber" | "challanNumber" | "salesOrderId" | "driverId" | "status" | "proofType" | "proofUrl" | "receivedByName" | "failureReason" | "rescheduledFor" | "rescheduleCount" | "dispatchedAt" | "deliveredAt" | "returnedAt" | "returnCheckedById" | "returnNote" | "version" | "createdAt" | "updatedAt", ExtArgs["result"]["shipment"]>
+export type ShipmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "shipmentNumber" | "challanNumber" | "salesOrderId" | "driverId" | "status" | "proofType" | "proofUrl" | "receivedByName" | "failureReason" | "rescheduledFor" | "rescheduleCount" | "dispatchedAt" | "deliveredAt" | "returnedAt" | "returnCheckedById" | "returnNote" | "version" | "lastLatitude" | "lastLongitude" | "lastAccuracy" | "lastLocationAt" | "createdAt" | "updatedAt", ExtArgs["result"]["shipment"]>
 export type ShipmentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   salesOrder?: boolean | Prisma.SalesOrderDefaultArgs<ExtArgs>
   driver?: boolean | Prisma.Shipment$driverArgs<ExtArgs>
@@ -1756,6 +1986,10 @@ export type $ShipmentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     returnCheckedById: string | null
     returnNote: string | null
     version: number
+    lastLatitude: number | null
+    lastLongitude: number | null
+    lastAccuracy: number | null
+    lastLocationAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["shipment"]>
@@ -2204,6 +2438,10 @@ export interface ShipmentFieldRefs {
   readonly returnCheckedById: Prisma.FieldRef<"Shipment", 'String'>
   readonly returnNote: Prisma.FieldRef<"Shipment", 'String'>
   readonly version: Prisma.FieldRef<"Shipment", 'Int'>
+  readonly lastLatitude: Prisma.FieldRef<"Shipment", 'Float'>
+  readonly lastLongitude: Prisma.FieldRef<"Shipment", 'Float'>
+  readonly lastAccuracy: Prisma.FieldRef<"Shipment", 'Float'>
+  readonly lastLocationAt: Prisma.FieldRef<"Shipment", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Shipment", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Shipment", 'DateTime'>
 }

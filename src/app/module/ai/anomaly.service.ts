@@ -9,6 +9,15 @@ import {
 	SalesOrderStatus,
 	TransferStatus,
 } from "../../../generated/prisma/enums.js";
+import {
+	decide,
+	feedbackFactor,
+	median,
+	rateZ,
+	robustZ,
+	subjectOf,
+	Z_THRESHOLD,
+} from "../../ai/anomalyRules.js";
 import config from "../../config/index.js";
 import { AppError } from "../../errors/AppError.js";
 import { prisma } from "../../lib/prisma.js";
@@ -26,14 +35,17 @@ import { getWarehouseScopeIds } from "../../utils/warehouseScope.js";
  * Each detector compares the current window (default 7 days) with the same
  * subject's own history (the 12 previous windows) using a robust z-score
  * (median and MAD, which ignore one-off outliers in the history), plus a
- * binomial z-test for rates. Thresholds are deliberately conservative so that
+ * binomial z-test for rates (see ai/anomalyRules). Reviews feed back in: a
+ * reviewed event stays closed, and repeated false alarms raise the bar for the
+ * same subject. Thresholds are deliberately conservative so that
  * alerts are rare and worth a manager's time. Wording says "unexplained
  * variance" and never accuses a person.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far back reviews still teach the detector. */
+const FEEDBACK_DAYS = 180;
 const BASELINE_WINDOWS = 12;
-const Z_THRESHOLD = 3.5;
 const DHAKA_OFFSET_HOURS = 6; // Asia/Dhaka is UTC+6 with no daylight saving
 const WORK_START_HOUR = 8;
 const WORK_END_HOUR = 20;
@@ -41,40 +53,6 @@ const WORK_END_HOUR = 20;
 const round = (value: number, digits = 2) => Number(value.toFixed(digits));
 const money = (value: number) =>
 	`BDT ${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-
-export const median = (values: number[]) => {
-	if (values.length === 0) return 0;
-	const sorted = [...values].sort((a, b) => a - b);
-	const middle = Math.floor(sorted.length / 2);
-	return sorted.length % 2
-		? sorted[middle]
-		: (sorted[middle - 1] + sorted[middle]) / 2;
-};
-
-/**
- * Robust z-score of `current` against `history`. With a flat history (MAD of
- * zero) it falls back to a scale of half the mean, or 1, so a sudden jump from
- * a quiet baseline still scores high. `minScale` keeps money-valued series
- * (BDT) from producing huge scores when the history is all zeros.
- */
-export const robustZ = (current: number, history: number[], minScale = 1) => {
-	const med = median(history);
-	const mad = median(history.map((value) => Math.abs(value - med)));
-	if (mad > 0) return (0.6745 * (current - med)) / mad;
-	const mean =
-		history.reduce((sum, value) => sum + value, 0) / (history.length || 1);
-	return (current - med) / Math.max(mean * 0.5, minScale);
-};
-
-/** One-sided binomial z-test of an observed rate against an expected rate. */
-export const rateZ = (
-	observedRate: number,
-	expectedRate: number,
-	trials: number,
-) => {
-	const p = Math.min(Math.max(expectedRate, 0.01), 0.99);
-	return (observedRate - p) / Math.sqrt((p * (1 - p)) / Math.max(trials, 1));
-};
 
 const dhakaHour = (date: Date) =>
 	(date.getUTCHours() + DHAKA_OFFSET_HOURS) % 24;
@@ -773,8 +751,41 @@ const runScan = async (options: { windowDays?: number } = {}) => {
 	const detected = detectors.flat();
 
 	const windowKey = ctx.windowStart.toISOString().slice(0, 10);
+	// The window moves every day, so findings are matched by subject instead of
+	// by date. Otherwise a reviewed anomaly would come back the next morning.
+	const known = await prisma.anomaly.findMany({
+		where: {
+			OR: [
+				{ windowEnd: { gte: ctx.windowStart } },
+				{ type: AnomalyType.TRANSFER_LOSS },
+				{ reviewedAt: { gte: new Date(Date.now() - FEEDBACK_DAYS * DAY_MS) } },
+			],
+		},
+		orderBy: { detectedAt: "asc" },
+		select: {
+			id: true,
+			dedupeKey: true,
+			status: true,
+			severity: true,
+			score: true,
+			valueAtStake: true,
+			windowEnd: true,
+		},
+	});
+	const latest = new Map<string, (typeof known)[number]>();
+	const reviews = new Map<string, { falseAlarms: number; confirmed: number }>();
+	for (const row of known) {
+		const subject = subjectOf(row.dedupeKey);
+		latest.set(subject, row);
+		const tally = reviews.get(subject) ?? { falseAlarms: 0, confirmed: 0 };
+		if (row.status === AnomalyStatus.FALSE_ALARM) tally.falseAlarms++;
+		if (row.status === AnomalyStatus.CONFIRMED) tally.confirmed++;
+		reviews.set(subject, tally);
+	}
+
 	let created = 0;
 	let updated = 0;
+	let muted = 0;
 	const newHigh: Array<{
 		id: string;
 		title: string;
@@ -782,43 +793,86 @@ const runScan = async (options: { windowDays?: number } = {}) => {
 	}> = [];
 
 	for (const item of detected) {
+		const subject = `${item.type}:${item.subjectKey}`;
 		const severity = severityFor(item);
-		const dedupeKey = `${item.type}:${item.subjectKey}:${windowDays}d:${windowKey}`;
+		const tally = reviews.get(subject) ?? { falseAlarms: 0, confirmed: 0 };
+		const factor = feedbackFactor(
+			tally,
+			item.valueAtStake >= config.ai_anomaly_high_value,
+		);
+		if (item.score < Z_THRESHOLD * factor) {
+			muted++;
+			continue;
+		}
+
+		const previous = latest.get(subject);
+		const decision = decide(
+			previous && {
+				...previous,
+				valueAtStake: Number(previous.valueAtStake),
+			},
+			item,
+			ctx.windowStart,
+			item.type === AnomalyType.TRANSFER_LOSS,
+		);
+		if (decision === "skip") {
+			muted++;
+			continue;
+		}
+
 		const data = {
 			severity,
 			title: item.title.slice(0, 255),
 			reasons: item.reasons,
 			score: item.score,
 			valueAtStake: item.valueAtStake,
-			metrics: item.metrics as Prisma.InputJsonValue,
+			metrics: { ...item.metrics, windowDays } as Prisma.InputJsonValue,
 			windowEnd: ctx.windowEnd,
 		};
 
-		const existing = await prisma.anomaly.findUnique({
-			where: { dedupeKey },
-			select: { id: true, status: true },
-		});
-		if (existing) {
-			// Keep the manager's review; only refresh numbers while still open.
-			if (existing.status === AnomalyStatus.OPEN) {
-				await prisma.anomaly.update({ where: { id: existing.id }, data });
-				updated++;
+		if (decision === "update" && previous) {
+			// Refresh only while it is still open, in case someone just reviewed it.
+			const result = await prisma.anomaly.updateMany({
+				where: { id: previous.id, status: AnomalyStatus.OPEN },
+				data,
+			});
+			updated += result.count;
+			if (
+				result.count &&
+				severity === AnomalySeverity.HIGH &&
+				previous.severity !== AnomalySeverity.HIGH
+			) {
+				newHigh.push({
+					id: previous.id,
+					title: data.title,
+					warehouseId: item.warehouseId ?? null,
+				});
 			}
 			continue;
 		}
 
-		const anomaly = await prisma.anomaly.create({
-			data: {
-				...data,
-				type: item.type,
-				dedupeKey,
-				warehouseId: item.warehouseId ?? null,
-				productId: item.productId ?? null,
-				userId: item.userId ?? null,
-				supplierId: item.supplierId ?? null,
-				windowStart: ctx.windowStart,
-			},
-		});
+		const key = `${subject}:${windowDays}d:${windowKey}`;
+		const anomaly = await prisma.anomaly
+			.create({
+				data: {
+					...data,
+					type: item.type,
+					dedupeKey: previous?.dedupeKey.startsWith(key)
+						? `${key}#${tally.falseAlarms + tally.confirmed}`
+						: key,
+					warehouseId: item.warehouseId ?? null,
+					productId: item.productId ?? null,
+					userId: item.userId ?? null,
+					supplierId: item.supplierId ?? null,
+					windowStart: ctx.windowStart,
+				},
+			})
+			.catch((error: { code?: string }) => {
+				// Another scan running at the same moment got there first.
+				if (error.code === "P2002") return null;
+				throw error;
+			});
+		if (!anomaly) continue;
 		created++;
 		if (severity === AnomalySeverity.HIGH) {
 			newHigh.push({
@@ -849,12 +903,13 @@ const runScan = async (options: { windowDays?: number } = {}) => {
 		detected: detected.length,
 		created,
 		updated,
+		muted,
 		highSeverityCreated: newHigh.length,
 	};
 };
 
 /** Warehouse managers only see anomalies in their warehouses (or global ones). */
-const scopeWhere = async (
+export const anomalyScope = async (
 	user: RequestUser,
 ): Promise<Prisma.AnomalyWhereInput> => {
 	const scope = await getWarehouseScopeIds(user);
@@ -880,7 +935,7 @@ const listAnomalies = async (user: RequestUser, query: ListQuery) => {
 	const { page, limit, skip } = getPagination(query);
 	const where: Prisma.AnomalyWhereInput = {
 		AND: [
-			await scopeWhere(user),
+			await anomalyScope(user),
 			{
 				...(query.status ? { status: query.status } : {}),
 				...(query.severity ? { severity: query.severity } : {}),
@@ -903,7 +958,7 @@ const listAnomalies = async (user: RequestUser, query: ListQuery) => {
 
 const getAnomaly = async (user: RequestUser, id: string) => {
 	const anomaly = await prisma.anomaly.findFirst({
-		where: { AND: [{ id }, await scopeWhere(user)] },
+		where: { AND: [{ id }, await anomalyScope(user)] },
 	});
 	if (!anomaly) throw new AppError(httpStatus.NOT_FOUND, "Anomaly not found");
 	return anomaly;
@@ -921,8 +976,14 @@ const reviewAnomaly = async (
 			"This anomaly has already been reviewed",
 		);
 	}
-	return prisma.anomaly.update({
-		where: { id: anomaly.id },
+	if (anomaly.userId === user.userId) {
+		throw new AppError(
+			httpStatus.CONFLICT,
+			"This anomaly is about your own activity. Someone else has to review it.",
+		);
+	}
+	const reviewed = await prisma.anomaly.updateMany({
+		where: { id: anomaly.id, status: AnomalyStatus.OPEN },
 		data: {
 			status: payload.status,
 			reviewNote: payload.note ?? null,
@@ -930,6 +991,13 @@ const reviewAnomaly = async (
 			reviewedAt: new Date(),
 		},
 	});
+	if (reviewed.count === 0) {
+		throw new AppError(
+			httpStatus.CONFLICT,
+			"This anomaly has already been reviewed",
+		);
+	}
+	return getAnomaly(user, id);
 };
 
 export const anomalyService = {

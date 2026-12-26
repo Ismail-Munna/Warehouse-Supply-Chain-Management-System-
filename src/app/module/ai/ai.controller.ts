@@ -1,12 +1,14 @@
 import type { Request, Response } from "express";
 import httpStatus from "http-status";
 import { llmInfo } from "../../ai/llm.js";
+import { AppError } from "../../errors/AppError.js";
 import { requireUser } from "../../middleware/checkAuth.js";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import { anomalyService } from "./anomaly.service.js";
 import { copilotService } from "./copilot.service.js";
 import { restockService } from "./restock.service.js";
+import { usageService } from "./usage.service.js";
 
 type Query = Record<string, never>;
 const q = <T>(req: Request) => req.query as unknown as T;
@@ -41,7 +43,7 @@ const runRestockAgent = catchAsync(async (req: Request, res: Response) => {
 	const result = await restockService.runRestockAgent(requireUser(req), {
 		warehouseId: req.body?.warehouseId,
 	});
-	ok(res, "Restock Agent run finished", result, undefined, httpStatus.CREATED);
+	ok(res, "Restock Agent started", result, undefined, httpStatus.ACCEPTED);
 });
 
 const getRestockSuggestions = catchAsync(
@@ -109,6 +111,60 @@ const chat = catchAsync(async (req: Request, res: Response) => {
 	);
 });
 
+/**
+ * Same as chat, but sends the answer while it is written (server-sent events):
+ * tool-start, tool-end, token, then done or error.
+ */
+const chatStream = catchAsync(async (req: Request, res: Response) => {
+	const user = requireUser(req);
+	const abort = new AbortController();
+	res.on("close", () => abort.abort());
+	res.writeHead(httpStatus.OK, {
+		"Content-Type": "text/event-stream; charset=utf-8",
+		"Cache-Control": "no-cache, no-transform",
+		// Stops proxies such as nginx from holding the text back.
+		"X-Accel-Buffering": "no",
+	});
+	const send = (event: string, data: unknown) => {
+		if (!res.writableEnded && !abort.signal.aborted) {
+			res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+		}
+	};
+	// Keeps the connection open while the model is thinking.
+	const heartbeat = setInterval(() => {
+		if (!res.writableEnded) res.write(": waiting\n\n");
+	}, 15000);
+	try {
+		send(
+			"done",
+			await copilotService.chat(user, req.body, {
+				onToolStart: (tool) => send("tool-start", { tool }),
+				onToolEnd: (entry) => send("tool-end", entry),
+				onToken: (text) => send("token", { text }),
+				signal: abort.signal,
+			}),
+		);
+	} catch (error) {
+		send("error", {
+			message:
+				error instanceof AppError
+					? error.message
+					: "Something went wrong. Try again.",
+		});
+	} finally {
+		clearInterval(heartbeat);
+		res.end();
+	}
+});
+
+const usage = catchAsync(async (req: Request, res: Response) => {
+	ok(
+		res,
+		"AI usage retrieved successfully",
+		await usageService.getUsage(q<{ days?: number }>(req).days),
+	);
+});
+
 const listConversations = catchAsync(async (req: Request, res: Response) => {
 	const { data, meta } = await copilotService.listConversations(
 		requireUser(req),
@@ -139,6 +195,8 @@ export const aiController = {
 	getAnomaly,
 	reviewAnomaly,
 	chat,
+	chatStream,
+	usage,
 	listConversations,
 	getConversation,
 };

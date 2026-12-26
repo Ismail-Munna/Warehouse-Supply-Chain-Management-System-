@@ -16,19 +16,27 @@ const {
 	SALES_OFFICER,
 } = UserRole;
 
-// LLM calls cost money and time: limit them per client.
+// LLM calls cost money and time: limit them per user.
 const llmLimiter = rateLimit({
 	windowSeconds: 60,
 	max: 20,
 	keyPrefix: "ai-llm",
+	perUser: true,
 });
 const agentLimiter = rateLimit({
 	windowSeconds: 300,
 	max: 5,
 	keyPrefix: "ai-agent",
+	perUser: true,
 });
 
 router.get("/status", auth(), aiController.status);
+router.get(
+	"/usage",
+	auth(ADMIN),
+	validateRequest(aiValidation.usageSchema),
+	aiController.usage,
+);
 
 // Restock Agent (A, PM)
 router.post(
@@ -98,6 +106,13 @@ router.post(
 	llmLimiter,
 	validateRequest(aiValidation.chatSchema),
 	aiController.chat,
+);
+router.post(
+	"/copilot/chat/stream",
+	auth(...copilotRoles),
+	llmLimiter,
+	validateRequest(aiValidation.chatSchema),
+	aiController.chatStream,
 );
 router.get(
 	"/copilot/conversations",

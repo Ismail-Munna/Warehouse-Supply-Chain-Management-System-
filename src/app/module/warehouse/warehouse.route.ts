@@ -37,6 +37,13 @@ router.patch(
 );
 
 router.get(
+	"/:id/floor",
+	auth(UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER, UserRole.WAREHOUSE_STAFF),
+	validateRequest(warehouseValidation.warehouseFloorSchema),
+	warehouseController.getFloor,
+);
+
+router.get(
 	"/:warehouseId/locations",
 	auth(UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER, UserRole.WAREHOUSE_STAFF),
 	validateRequest(locationValidation.listLocationsSchema),

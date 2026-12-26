@@ -97,10 +97,7 @@ export const runExpiryAlerts = async () => {
 		if (!row.batch?.expiryDate) continue;
 		const key = `${row.batchId}:${row.warehouseId}`;
 		const existing = grouped.get(key);
-		const goodQty = Math.max(
-			0,
-			row.quantityOnHand - row.quantityReserved - row.quantityDamaged,
-		);
+		const goodQty = Math.max(0, row.quantityOnHand - row.quantityReserved);
 
 		if (existing) {
 			existing.quantity += goodQty;

@@ -56,6 +56,13 @@ router.patch(
 );
 
 router.post(
+	"/:id/location",
+	auth(UserRole.DRIVER),
+	validateRequest(shipmentValidation.shareLocationSchema),
+	shipmentController.shareLocation,
+);
+
+router.post(
 	"/:id/proof",
 	auth(UserRole.DRIVER),
 	upload.single("proof"),

@@ -55,6 +55,8 @@ model AgentRun {
   proposals     Json?
   createdPoIds  String[]       @default([])
   error         String?        @db.Text
+  promptTokens     Int         @default(0)
+  completionTokens Int         @default(0)
   startedAt     DateTime       @default(now()) @db.Timestamptz(3)
   finishedAt    DateTime?      @db.Timestamptz(3)
 
@@ -129,6 +131,10 @@ model CopilotMessage {
   content        String      @db.Text
   // Tools called and the data sources the answer relied on.
   toolsUsed      Json?
+  model            String?   @db.VarChar(150)
+  promptTokens     Int       @default(0)
+  completionTokens Int       @default(0)
+  latencyMs        Int?
   createdAt      DateTime    @default(now()) @db.Timestamptz(3)
 
   conversation CopilotConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

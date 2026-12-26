@@ -13,7 +13,6 @@ import { emitToOrder, emitToWarehouse } from "../../lib/socket.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
 import { refreshLowStockAlert } from "../../utils/alerts.js";
 import {
-	availableQuantity,
 	consumeReservations,
 	isBatchExpired,
 	releaseReservations,
@@ -22,6 +21,11 @@ import {
 import { notifyUsers } from "../../utils/notifications.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
 import { generateDocNumber } from "../../utils/sequence.js";
+import {
+	type BinPath,
+	binPaths,
+	walkingOrder,
+} from "../../utils/walkingRoute.js";
 import {
 	assertWarehouseAccess,
 	getWarehouseScopeIds,
@@ -795,14 +799,56 @@ const getPickingList = async (id: string, user: RequestUser) => {
 		})),
 	}));
 
+	const locations = await prisma.location.findMany({
+		where: { warehouseId: order.warehouseId },
+		select: { id: true, code: true, type: true, parentId: true },
+	});
+	const paths = binPaths(locations);
+	const stops = new Map<
+		string,
+		{
+			locationId: string;
+			path: BinPath;
+			items: Array<{
+				itemId: string;
+				productId: string;
+				quantity: number;
+				batchNumber: string | null;
+				expiryDate: Date | null;
+			}>;
+		}
+	>();
+	for (const item of items) {
+		for (const allocation of item.allocations) {
+			const path = paths.get(allocation.locationId);
+			if (!path) continue;
+			const stop = stops.get(allocation.locationId) ?? {
+				locationId: allocation.locationId,
+				path,
+				items: [],
+			};
+			stop.items.push({
+				itemId: item.id,
+				productId: item.productId,
+				quantity: allocation.quantity,
+				batchNumber: allocation.batch?.batchNumber ?? null,
+				expiryDate: allocation.batch?.expiryDate ?? null,
+			});
+			stops.set(allocation.locationId, stop);
+		}
+	}
+
 	return {
 		id: order.id,
 		orderNumber: order.orderNumber,
 		status: order.status,
+		version: order.version,
 		warehouse: order.warehouse,
 		customer: order.customer,
 		notes: order.notes,
 		items,
+		/** Bins to visit, in walking order. */
+		route: walkingOrder([...stops.values()], [...paths.values()]),
 	};
 };
 
@@ -825,6 +871,22 @@ const pickScan = async (
 	const result = await prisma.$transaction(async (tx) => {
 		const order = await lockSalesOrder(tx, id);
 		await assertWarehouseAccess(user, order.warehouseId);
+
+		if (payload.idempotencyKey) {
+			const existing = await tx.pickScan.findUnique({
+				where: { idempotencyKey: payload.idempotencyKey },
+			});
+			if (existing) {
+				if (existing.salesOrderId !== order.id) {
+					throw new AppError(
+						httpStatus.CONFLICT,
+						"Idempotency key was already used for another order",
+					);
+				}
+				// Sent twice, for example after a phone came back online.
+				return { warehouseId: order.warehouseId, salesOrderId: order.id };
+			}
+		}
 
 		if (
 			order.status !== SalesOrderStatus.CONFIRMED &&
@@ -887,11 +949,6 @@ const pickScan = async (
 			);
 
 			for (const reservation of expiredReservations) {
-				const available = availableQuantity(
-					reservation.inventory,
-					reservation.inventory.batch?.expiryDate ?? null,
-				);
-				void available;
 				await tx.$executeRaw`
 					UPDATE "Inventory"
 					SET "quantityReserved" = GREATEST(0, "quantityReserved" - ${reservation.quantity}),
@@ -915,10 +972,22 @@ const pickScan = async (
 			reassigned = true;
 		}
 
-		const updatedItem = await tx.salesOrderItem.update({
+		await tx.salesOrderItem.update({
 			where: { id: item.id },
 			data: { pickedQuantity: { increment: quantity } },
 		});
+
+		if (payload.idempotencyKey) {
+			await tx.pickScan.create({
+				data: {
+					salesOrderId: order.id,
+					salesOrderItemId: item.id,
+					quantity,
+					scannedById: user.userId,
+					idempotencyKey: payload.idempotencyKey,
+				},
+			});
+		}
 
 		const nowPicking = order.status === SalesOrderStatus.CONFIRMED;
 		await tx.salesOrder.update({
@@ -929,12 +998,7 @@ const pickScan = async (
 			},
 		});
 
-		return {
-			salesOrderId: order.id,
-			orderStatus: nowPicking ? SalesOrderStatus.PICKING : order.status,
-			warehouseId: order.warehouseId,
-			item: updatedItem,
-		};
+		return { salesOrderId: order.id, warehouseId: order.warehouseId };
 	});
 
 	if (reassigned) {

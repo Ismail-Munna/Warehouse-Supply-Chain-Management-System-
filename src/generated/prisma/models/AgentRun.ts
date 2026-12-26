@@ -28,10 +28,14 @@ export type AggregateAgentRun = {
 
 export type AgentRunAvgAggregateOutputType = {
   toolCalls: number | null
+  promptTokens: number | null
+  completionTokens: number | null
 }
 
 export type AgentRunSumAggregateOutputType = {
   toolCalls: number | null
+  promptTokens: number | null
+  completionTokens: number | null
 }
 
 export type AgentRunMinAggregateOutputType = {
@@ -44,6 +48,8 @@ export type AgentRunMinAggregateOutputType = {
   toolCalls: number | null
   summary: string | null
   error: string | null
+  promptTokens: number | null
+  completionTokens: number | null
   startedAt: Date | null
   finishedAt: Date | null
 }
@@ -58,6 +64,8 @@ export type AgentRunMaxAggregateOutputType = {
   toolCalls: number | null
   summary: string | null
   error: string | null
+  promptTokens: number | null
+  completionTokens: number | null
   startedAt: Date | null
   finishedAt: Date | null
 }
@@ -74,6 +82,8 @@ export type AgentRunCountAggregateOutputType = {
   proposals: number
   createdPoIds: number
   error: number
+  promptTokens: number
+  completionTokens: number
   startedAt: number
   finishedAt: number
   _all: number
@@ -82,10 +92,14 @@ export type AgentRunCountAggregateOutputType = {
 
 export type AgentRunAvgAggregateInputType = {
   toolCalls?: true
+  promptTokens?: true
+  completionTokens?: true
 }
 
 export type AgentRunSumAggregateInputType = {
   toolCalls?: true
+  promptTokens?: true
+  completionTokens?: true
 }
 
 export type AgentRunMinAggregateInputType = {
@@ -98,6 +112,8 @@ export type AgentRunMinAggregateInputType = {
   toolCalls?: true
   summary?: true
   error?: true
+  promptTokens?: true
+  completionTokens?: true
   startedAt?: true
   finishedAt?: true
 }
@@ -112,6 +128,8 @@ export type AgentRunMaxAggregateInputType = {
   toolCalls?: true
   summary?: true
   error?: true
+  promptTokens?: true
+  completionTokens?: true
   startedAt?: true
   finishedAt?: true
 }
@@ -128,6 +146,8 @@ export type AgentRunCountAggregateInputType = {
   proposals?: true
   createdPoIds?: true
   error?: true
+  promptTokens?: true
+  completionTokens?: true
   startedAt?: true
   finishedAt?: true
   _all?: true
@@ -231,6 +251,8 @@ export type AgentRunGroupByOutputType = {
   proposals: runtime.JsonValue | null
   createdPoIds: string[]
   error: string | null
+  promptTokens: number
+  completionTokens: number
   startedAt: Date
   finishedAt: Date | null
   _count: AgentRunCountAggregateOutputType | null
@@ -270,6 +292,8 @@ export type AgentRunWhereInput = {
   proposals?: Prisma.JsonNullableFilter<"AgentRun">
   createdPoIds?: Prisma.StringNullableListFilter<"AgentRun">
   error?: Prisma.StringNullableFilter<"AgentRun"> | string | null
+  promptTokens?: Prisma.IntFilter<"AgentRun"> | number
+  completionTokens?: Prisma.IntFilter<"AgentRun"> | number
   startedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   finishedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   steps?: Prisma.AgentStepListRelationFilter
@@ -287,6 +311,8 @@ export type AgentRunOrderByWithRelationInput = {
   proposals?: Prisma.SortOrderInput | Prisma.SortOrder
   createdPoIds?: Prisma.SortOrder
   error?: Prisma.SortOrderInput | Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
   startedAt?: Prisma.SortOrder
   finishedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   steps?: Prisma.AgentStepOrderByRelationAggregateInput
@@ -307,6 +333,8 @@ export type AgentRunWhereUniqueInput = Prisma.AtLeast<{
   proposals?: Prisma.JsonNullableFilter<"AgentRun">
   createdPoIds?: Prisma.StringNullableListFilter<"AgentRun">
   error?: Prisma.StringNullableFilter<"AgentRun"> | string | null
+  promptTokens?: Prisma.IntFilter<"AgentRun"> | number
+  completionTokens?: Prisma.IntFilter<"AgentRun"> | number
   startedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   finishedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   steps?: Prisma.AgentStepListRelationFilter
@@ -324,6 +352,8 @@ export type AgentRunOrderByWithAggregationInput = {
   proposals?: Prisma.SortOrderInput | Prisma.SortOrder
   createdPoIds?: Prisma.SortOrder
   error?: Prisma.SortOrderInput | Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
   startedAt?: Prisma.SortOrder
   finishedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.AgentRunCountOrderByAggregateInput
@@ -348,6 +378,8 @@ export type AgentRunScalarWhereWithAggregatesInput = {
   proposals?: Prisma.JsonNullableWithAggregatesFilter<"AgentRun">
   createdPoIds?: Prisma.StringNullableListFilter<"AgentRun">
   error?: Prisma.StringNullableWithAggregatesFilter<"AgentRun"> | string | null
+  promptTokens?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  completionTokens?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
   startedAt?: Prisma.DateTimeWithAggregatesFilter<"AgentRun"> | Date | string
   finishedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"AgentRun"> | Date | string | null
 }
@@ -364,6 +396,8 @@ export type AgentRunCreateInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunCreatecreatedPoIdsInput | string[]
   error?: string | null
+  promptTokens?: number
+  completionTokens?: number
   startedAt?: Date | string
   finishedAt?: Date | string | null
   steps?: Prisma.AgentStepCreateNestedManyWithoutRunInput
@@ -381,6 +415,8 @@ export type AgentRunUncheckedCreateInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunCreatecreatedPoIdsInput | string[]
   error?: string | null
+  promptTokens?: number
+  completionTokens?: number
   startedAt?: Date | string
   finishedAt?: Date | string | null
   steps?: Prisma.AgentStepUncheckedCreateNestedManyWithoutRunInput
@@ -398,6 +434,8 @@ export type AgentRunUpdateInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunUpdatecreatedPoIdsInput | string[]
   error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   finishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   steps?: Prisma.AgentStepUpdateManyWithoutRunNestedInput
@@ -415,6 +453,8 @@ export type AgentRunUncheckedUpdateInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunUpdatecreatedPoIdsInput | string[]
   error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   finishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   steps?: Prisma.AgentStepUncheckedUpdateManyWithoutRunNestedInput
@@ -432,6 +472,8 @@ export type AgentRunCreateManyInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunCreatecreatedPoIdsInput | string[]
   error?: string | null
+  promptTokens?: number
+  completionTokens?: number
   startedAt?: Date | string
   finishedAt?: Date | string | null
 }
@@ -448,6 +490,8 @@ export type AgentRunUpdateManyMutationInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunUpdatecreatedPoIdsInput | string[]
   error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   finishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -464,6 +508,8 @@ export type AgentRunUncheckedUpdateManyInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunUpdatecreatedPoIdsInput | string[]
   error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   finishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -488,12 +534,16 @@ export type AgentRunCountOrderByAggregateInput = {
   proposals?: Prisma.SortOrder
   createdPoIds?: Prisma.SortOrder
   error?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
   startedAt?: Prisma.SortOrder
   finishedAt?: Prisma.SortOrder
 }
 
 export type AgentRunAvgOrderByAggregateInput = {
   toolCalls?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
 }
 
 export type AgentRunMaxOrderByAggregateInput = {
@@ -506,6 +556,8 @@ export type AgentRunMaxOrderByAggregateInput = {
   toolCalls?: Prisma.SortOrder
   summary?: Prisma.SortOrder
   error?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
   startedAt?: Prisma.SortOrder
   finishedAt?: Prisma.SortOrder
 }
@@ -520,12 +572,16 @@ export type AgentRunMinOrderByAggregateInput = {
   toolCalls?: Prisma.SortOrder
   summary?: Prisma.SortOrder
   error?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
   startedAt?: Prisma.SortOrder
   finishedAt?: Prisma.SortOrder
 }
 
 export type AgentRunSumOrderByAggregateInput = {
   toolCalls?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
 }
 
 export type AgentRunScalarRelationFilter = {
@@ -600,6 +656,8 @@ export type AgentRunCreateWithoutStepsInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunCreatecreatedPoIdsInput | string[]
   error?: string | null
+  promptTokens?: number
+  completionTokens?: number
   startedAt?: Date | string
   finishedAt?: Date | string | null
 }
@@ -616,6 +674,8 @@ export type AgentRunUncheckedCreateWithoutStepsInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunCreatecreatedPoIdsInput | string[]
   error?: string | null
+  promptTokens?: number
+  completionTokens?: number
   startedAt?: Date | string
   finishedAt?: Date | string | null
 }
@@ -648,6 +708,8 @@ export type AgentRunUpdateWithoutStepsInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunUpdatecreatedPoIdsInput | string[]
   error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   finishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -664,6 +726,8 @@ export type AgentRunUncheckedUpdateWithoutStepsInput = {
   proposals?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdPoIds?: Prisma.AgentRunUpdatecreatedPoIdsInput | string[]
   error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   finishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -711,6 +775,8 @@ export type AgentRunSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   proposals?: boolean
   createdPoIds?: boolean
   error?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
   startedAt?: boolean
   finishedAt?: boolean
   steps?: boolean | Prisma.AgentRun$stepsArgs<ExtArgs>
@@ -729,6 +795,8 @@ export type AgentRunSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   proposals?: boolean
   createdPoIds?: boolean
   error?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
   startedAt?: boolean
   finishedAt?: boolean
 }, ExtArgs["result"]["agentRun"]>
@@ -745,6 +813,8 @@ export type AgentRunSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   proposals?: boolean
   createdPoIds?: boolean
   error?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
   startedAt?: boolean
   finishedAt?: boolean
 }, ExtArgs["result"]["agentRun"]>
@@ -761,11 +831,13 @@ export type AgentRunSelectScalar = {
   proposals?: boolean
   createdPoIds?: boolean
   error?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
   startedAt?: boolean
   finishedAt?: boolean
 }
 
-export type AgentRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "trigger" | "status" | "triggeredById" | "warehouseId" | "model" | "toolCalls" | "summary" | "proposals" | "createdPoIds" | "error" | "startedAt" | "finishedAt", ExtArgs["result"]["agentRun"]>
+export type AgentRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "trigger" | "status" | "triggeredById" | "warehouseId" | "model" | "toolCalls" | "summary" | "proposals" | "createdPoIds" | "error" | "promptTokens" | "completionTokens" | "startedAt" | "finishedAt", ExtArgs["result"]["agentRun"]>
 export type AgentRunInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   steps?: boolean | Prisma.AgentRun$stepsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentRunCountOutputTypeDefaultArgs<ExtArgs>
@@ -790,6 +862,8 @@ export type $AgentRunPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     proposals: runtime.JsonValue | null
     createdPoIds: string[]
     error: string | null
+    promptTokens: number
+    completionTokens: number
     startedAt: Date
     finishedAt: Date | null
   }, ExtArgs["result"]["agentRun"]>
@@ -1227,6 +1301,8 @@ export interface AgentRunFieldRefs {
   readonly proposals: Prisma.FieldRef<"AgentRun", 'Json'>
   readonly createdPoIds: Prisma.FieldRef<"AgentRun", 'String[]'>
   readonly error: Prisma.FieldRef<"AgentRun", 'String'>
+  readonly promptTokens: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly completionTokens: Prisma.FieldRef<"AgentRun", 'Int'>
   readonly startedAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
   readonly finishedAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
 }

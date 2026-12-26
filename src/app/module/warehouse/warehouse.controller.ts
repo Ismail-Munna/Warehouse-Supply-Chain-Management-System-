@@ -3,6 +3,7 @@ import httpStatus from "http-status";
 import { requireUser } from "../../middleware/checkAuth.js";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
+import { floorService } from "./floor.service.js";
 import { warehouseService } from "./warehouse.service.js";
 import type { ListWarehousesQuery } from "./warehouse.validation.js";
 
@@ -46,7 +47,20 @@ const updateWarehouse = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const getFloor = catchAsync(async (req: Request, res: Response) => {
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Warehouse floor retrieved successfully",
+		data: await floorService.getFloor(
+			req.params.id as string,
+			requireUser(req),
+		),
+	});
+});
+
 export const warehouseController = {
+	getFloor,
 	listWarehouses,
 	createWarehouse,
 	updateWarehouse,

@@ -402,6 +402,7 @@ export const ModelName = {
   Anomaly: 'Anomaly',
   CopilotConversation: 'CopilotConversation',
   CopilotMessage: 'CopilotMessage',
+  AuditLog: 'AuditLog',
   Batch: 'Batch',
   Category: 'Category',
   Company: 'Company',
@@ -413,6 +414,7 @@ export const ModelName = {
   Location: 'Location',
   Notification: 'Notification',
   Payment: 'Payment',
+  PickScan: 'PickScan',
   Product: 'Product',
   PurchaseOrder: 'PurchaseOrder',
   PurchaseOrderItem: 'PurchaseOrderItem',
@@ -446,7 +448,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "agentRun" | "agentStep" | "anomaly" | "copilotConversation" | "copilotMessage" | "batch" | "category" | "company" | "customer" | "gRN" | "gRNItem" | "inventory" | "invoice" | "location" | "notification" | "payment" | "product" | "purchaseOrder" | "purchaseOrderItem" | "reorderLevel" | "salesOrder" | "salesOrderItem" | "shipment" | "shipmentStatusHistory" | "stockMovement" | "stockReservation" | "supplier" | "supplierProduct" | "transfer" | "transferItem" | "unit" | "user" | "userWarehouse" | "warehouse"
+    modelProps: "agentRun" | "agentStep" | "anomaly" | "copilotConversation" | "copilotMessage" | "auditLog" | "batch" | "category" | "company" | "customer" | "gRN" | "gRNItem" | "inventory" | "invoice" | "location" | "notification" | "payment" | "pickScan" | "product" | "purchaseOrder" | "purchaseOrderItem" | "reorderLevel" | "salesOrder" | "salesOrderItem" | "shipment" | "shipmentStatusHistory" | "stockMovement" | "stockReservation" | "supplier" | "supplierProduct" | "transfer" | "transferItem" | "unit" | "user" | "userWarehouse" | "warehouse"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -817,6 +819,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.CopilotMessageCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.CopilotMessageCountAggregateOutputType> | number
+        }
+      }
+    }
+    AuditLog: {
+      payload: Prisma.$AuditLogPayload<ExtArgs>
+      fields: Prisma.AuditLogFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AuditLogFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AuditLogFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>
+        }
+        findFirst: {
+          args: Prisma.AuditLogFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AuditLogFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>
+        }
+        findMany: {
+          args: Prisma.AuditLogFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>[]
+        }
+        create: {
+          args: Prisma.AuditLogCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>
+        }
+        createMany: {
+          args: Prisma.AuditLogCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AuditLogCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>[]
+        }
+        delete: {
+          args: Prisma.AuditLogDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>
+        }
+        update: {
+          args: Prisma.AuditLogUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>
+        }
+        deleteMany: {
+          args: Prisma.AuditLogDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AuditLogUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AuditLogUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>[]
+        }
+        upsert: {
+          args: Prisma.AuditLogUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AuditLogPayload>
+        }
+        aggregate: {
+          args: Prisma.AuditLogAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAuditLog>
+        }
+        groupBy: {
+          args: Prisma.AuditLogGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AuditLogGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AuditLogCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AuditLogCountAggregateOutputType> | number
         }
       }
     }
@@ -1631,6 +1707,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.PaymentCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.PaymentCountAggregateOutputType> | number
+        }
+      }
+    }
+    PickScan: {
+      payload: Prisma.$PickScanPayload<ExtArgs>
+      fields: Prisma.PickScanFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PickScanFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PickScanFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>
+        }
+        findFirst: {
+          args: Prisma.PickScanFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PickScanFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>
+        }
+        findMany: {
+          args: Prisma.PickScanFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>[]
+        }
+        create: {
+          args: Prisma.PickScanCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>
+        }
+        createMany: {
+          args: Prisma.PickScanCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PickScanCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>[]
+        }
+        delete: {
+          args: Prisma.PickScanDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>
+        }
+        update: {
+          args: Prisma.PickScanUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>
+        }
+        deleteMany: {
+          args: Prisma.PickScanDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PickScanUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PickScanUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>[]
+        }
+        upsert: {
+          args: Prisma.PickScanUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PickScanPayload>
+        }
+        aggregate: {
+          args: Prisma.PickScanAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePickScan>
+        }
+        groupBy: {
+          args: Prisma.PickScanGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PickScanGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PickScanCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PickScanCountAggregateOutputType> | number
         }
       }
     }
@@ -3017,6 +3167,8 @@ export const AgentRunScalarFieldEnum = {
   proposals: 'proposals',
   createdPoIds: 'createdPoIds',
   error: 'error',
+  promptTokens: 'promptTokens',
+  completionTokens: 'completionTokens',
   startedAt: 'startedAt',
   finishedAt: 'finishedAt'
 } as const
@@ -3082,10 +3234,31 @@ export const CopilotMessageScalarFieldEnum = {
   role: 'role',
   content: 'content',
   toolsUsed: 'toolsUsed',
+  model: 'model',
+  promptTokens: 'promptTokens',
+  completionTokens: 'completionTokens',
+  latencyMs: 'latencyMs',
   createdAt: 'createdAt'
 } as const
 
 export type CopilotMessageScalarFieldEnum = (typeof CopilotMessageScalarFieldEnum)[keyof typeof CopilotMessageScalarFieldEnum]
+
+
+export const AuditLogScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  userName: 'userName',
+  role: 'role',
+  method: 'method',
+  path: 'path',
+  entity: 'entity',
+  entityId: 'entityId',
+  action: 'action',
+  status: 'status',
+  createdAt: 'createdAt'
+} as const
+
+export type AuditLogScalarFieldEnum = (typeof AuditLogScalarFieldEnum)[keyof typeof AuditLogScalarFieldEnum]
 
 
 export const BatchScalarFieldEnum = {
@@ -3282,6 +3455,19 @@ export const PaymentScalarFieldEnum = {
 export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeof PaymentScalarFieldEnum]
 
 
+export const PickScanScalarFieldEnum = {
+  id: 'id',
+  salesOrderId: 'salesOrderId',
+  salesOrderItemId: 'salesOrderItemId',
+  quantity: 'quantity',
+  scannedById: 'scannedById',
+  idempotencyKey: 'idempotencyKey',
+  createdAt: 'createdAt'
+} as const
+
+export type PickScanScalarFieldEnum = (typeof PickScanScalarFieldEnum)[keyof typeof PickScanScalarFieldEnum]
+
+
 export const ProductScalarFieldEnum = {
   id: 'id',
   sku: 'sku',
@@ -3422,6 +3608,10 @@ export const ShipmentScalarFieldEnum = {
   returnCheckedById: 'returnCheckedById',
   returnNote: 'returnNote',
   version: 'version',
+  lastLatitude: 'lastLatitude',
+  lastLongitude: 'lastLongitude',
+  lastAccuracy: 'lastAccuracy',
+  lastLocationAt: 'lastLocationAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -3830,6 +4020,20 @@ export type ListEnumCopilotRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$
 
 
 /**
+ * Reference to a field of type 'UserRole'
+ */
+export type EnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole'>
+    
+
+
+/**
+ * Reference to a field of type 'UserRole[]'
+ */
+export type ListEnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole[]'>
+    
+
+
+/**
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
@@ -4019,20 +4223,6 @@ export type ListEnumTransferStatusFieldRefInput<$PrismaModel> = FieldRefInputTyp
 
 
 /**
- * Reference to a field of type 'UserRole'
- */
-export type EnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole'>
-    
-
-
-/**
- * Reference to a field of type 'UserRole[]'
- */
-export type ListEnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole[]'>
-    
-
-
-/**
  * Reference to a field of type 'UserStatus'
  */
 export type EnumUserStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserStatus'>
@@ -4201,6 +4391,7 @@ export type GlobalOmitConfig = {
   anomaly?: Prisma.AnomalyOmit
   copilotConversation?: Prisma.CopilotConversationOmit
   copilotMessage?: Prisma.CopilotMessageOmit
+  auditLog?: Prisma.AuditLogOmit
   batch?: Prisma.BatchOmit
   category?: Prisma.CategoryOmit
   company?: Prisma.CompanyOmit
@@ -4212,6 +4403,7 @@ export type GlobalOmitConfig = {
   location?: Prisma.LocationOmit
   notification?: Prisma.NotificationOmit
   payment?: Prisma.PaymentOmit
+  pickScan?: Prisma.PickScanOmit
   product?: Prisma.ProductOmit
   purchaseOrder?: Prisma.PurchaseOrderOmit
   purchaseOrderItem?: Prisma.PurchaseOrderItemOmit

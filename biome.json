@@ -1,16 +1,14 @@
 ﻿{
-  "$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
-  "files": {
-    "includes": [
-      "src/**",
-      "!src/generated/prisma/**"
-    ]
-  },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "tab"
-  },
-  "linter": {
-    "enabled": true
-  }
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+	"files": {
+		"includes": ["src/**", "tests/**", "!src/generated/prisma"]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineEnding": "auto"
+	},
+	"linter": {
+		"enabled": true
+	}
 }

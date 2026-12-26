@@ -549,14 +549,6 @@ export type EnumLocationTypeFieldUpdateOperationsInput = {
   set?: $Enums.LocationType
 }
 
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type LocationUpdateOneWithoutChildrenNestedInput = {
   create?: Prisma.XOR<Prisma.LocationCreateWithoutChildrenInput, Prisma.LocationUncheckedCreateWithoutChildrenInput>
   connectOrCreate?: Prisma.LocationCreateOrConnectWithoutChildrenInput

@@ -14,6 +14,7 @@ import {
 	isLlmConfigured,
 	llmInfo,
 	runToolLoop,
+	type TokenUsage,
 } from "../../ai/llm.js";
 import {
 	rankSupplierOptions,
@@ -21,14 +22,19 @@ import {
 } from "../../ai/supplierScores.js";
 import { AppError } from "../../errors/AppError.js";
 import { prisma } from "../../lib/prisma.js";
+import { emitToUser } from "../../lib/socket.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
 import { notifyUsers } from "../../utils/notifications.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
 import { forecastService } from "../forecasts/forecast.service.js";
 import { purchaseOrderService } from "../purchase-orders/purchaseOrder.service.js";
 
-const MAX_TOOL_CALLS = 8;
 const MAX_QUANTITY_FACTOR = 1.5;
+/** Products shown to the model at a time, so none are cut off. */
+const PAGE_SIZE = 40;
+const MAX_SUPPLIER_OPTIONS = 3;
+/** A run that has not written a step for this long was interrupted. */
+const STALE_AFTER_MS = 5 * 60 * 1000;
 
 export type RestockCandidate = {
 	productId: string;
@@ -56,11 +62,7 @@ export type RestockCandidate = {
 export const getRestockCandidates = async (
 	warehouseId?: string,
 ): Promise<RestockCandidate[]> => {
-	const { data: forecasts } = await forecastService.listForecasts({
-		page: 1,
-		limit: 100000,
-		warehouseId,
-	});
+	const forecasts = await forecastService.computeForecasts({ warehouseId });
 
 	const draftItems = await prisma.purchaseOrderItem.findMany({
 		where: {
@@ -205,10 +207,10 @@ const SYSTEM_PROMPT = `You are the StockFlow Restock Agent for a warehouse compa
 Your job: prepare DRAFT purchase orders for products that need restocking. A human must approve every PO; you can never approve or send anything.
 
 Work in this order:
-1. Call get_restock_candidates to see which products need stock and how much (neededQuantity is already net of available, incoming and existing drafts).
-2. Call compare_suppliers for those products. Prefer the best overall score, but you may pick a slightly more expensive supplier when it is clearly faster or more reliable for a low-stock item. Explain such choices.
+1. Call get_restock_candidates to see which products need stock and how much (neededQuantity is already net of available, incoming and existing drafts). Products come in pages, most urgent first.
+2. Call compare_suppliers for the products on that page. Prefer the best overall score, but you may pick a slightly more expensive supplier when it is clearly faster or more reliable for a low-stock item. Explain such choices.
 3. Optionally call get_open_purchase_orders to double-check for duplicates.
-4. Group items per supplier and warehouse, then call create_draft_purchase_orders ONCE with all orders.
+4. Group items per supplier and warehouse, then call create_draft_purchase_orders for that page. Repeat steps 1 to 4 for each remaining page. Never order the same product for the same warehouse twice.
    - Use neededQuantity as the quantity unless you have a clear reason; never exceed 1.5x neededQuantity.
    - Only order products returned by get_restock_candidates, and only from suppliers returned by compare_suppliers for that product.
    - Prices are filled in by the system from the supplier price list; do not invent prices.
@@ -238,11 +240,9 @@ const createDraftsSchema = z.object({
 });
 
 const ensureNoRunInProgress = async () => {
+	await closeStaleRuns();
 	const running = await prisma.agentRun.findFirst({
-		where: {
-			status: AgentRunStatus.RUNNING,
-			startedAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
-		},
+		where: { status: AgentRunStatus.RUNNING },
 		select: { id: true },
 	});
 	if (running) {
@@ -253,10 +253,35 @@ const ensureNoRunInProgress = async () => {
 	}
 };
 
-const runRestockAgent = async (
-	user: Pick<RequestUser, "userId" | "role">,
-	options: { warehouseId?: string; trigger?: AgentTrigger } = {},
-) => {
+/** Ends runs that stopped without finishing, for example after a restart. */
+export const closeStaleRuns = async () => {
+	const quietSince = new Date(Date.now() - STALE_AFTER_MS);
+	const stale = await prisma.agentRun.findMany({
+		where: {
+			status: AgentRunStatus.RUNNING,
+			startedAt: { lt: quietSince },
+			steps: { none: { createdAt: { gte: quietSince } } },
+		},
+		select: { id: true, createdPoIds: true },
+	});
+	for (const run of stale) {
+		await finishRun(run.id, {
+			status: run.createdPoIds.length
+				? AgentRunStatus.AWAITING_APPROVAL
+				: AgentRunStatus.FAILED,
+			summary: run.createdPoIds.length
+				? `The run was interrupted after drafting ${run.createdPoIds.length} purchase order(s). Review them before running the agent again.`
+				: "The run was interrupted before it created any orders. Run the agent again.",
+			error: "Interrupted",
+		});
+	}
+};
+
+type Actor = Pick<RequestUser, "userId" | "role">;
+type RunOptions = { warehouseId?: string; trigger?: AgentTrigger };
+
+/** Records a new run. The work itself happens in executeRun. */
+const createRun = async (user: Actor, options: RunOptions) => {
 	if (options.warehouseId) {
 		const warehouse = await prisma.warehouse.findUnique({
 			where: { id: options.warehouseId },
@@ -277,15 +302,72 @@ const runRestockAgent = async (
 		},
 	});
 
+	// Two people can press Run at the same moment. The earlier run stays.
+	const earlier = await prisma.agentRun.findFirst({
+		where: { status: AgentRunStatus.RUNNING, id: { not: run.id } },
+		orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+		select: { id: true, startedAt: true },
+	});
+	if (
+		earlier &&
+		(earlier.startedAt < run.startedAt ||
+			(earlier.startedAt.getTime() === run.startedAt.getTime() &&
+				earlier.id < run.id))
+	) {
+		await prisma.agentRun.delete({ where: { id: run.id } });
+		throw new AppError(
+			httpStatus.CONFLICT,
+			"A Restock Agent run is already in progress. Try again in a few minutes.",
+		);
+	}
+	return run;
+};
+
+/**
+ * Starts the agent and returns at once, so the app can show each step as it
+ * happens instead of waiting on one long request.
+ */
+const runRestockAgent = async (user: Actor, options: RunOptions = {}) => {
+	const run = await createRun(user, options);
+	void executeRun(run, user, options).catch((error) =>
+		console.error("Restock Agent run failed:", error),
+	);
+	return { ...run, steps: [] };
+};
+
+const executeRun = async (
+	run: { id: string },
+	user: Actor,
+	options: RunOptions,
+) => {
+	const createdPoIds: string[] = [];
+	let proposals: Proposal[] = [];
+	let unsourced: string[] = [];
+	let usage: TokenUsage = { promptTokens: 0, completionTokens: 0 };
+	let toolCalls = 0;
+	const finish = async (data: Parameters<typeof finishRun>[1]) => {
+		const finished = await finishRun(run.id, {
+			...data,
+			proposals: { proposals, unsourced } as unknown as Prisma.InputJsonValue,
+			usage,
+			toolCalls,
+		});
+		emitToUser(user.userId, "agent:finished", {
+			runId: run.id,
+			status: finished.status,
+		});
+		return finished;
+	};
+
 	let stepIndex = 0;
-	const addStep = (data: {
+	const addStep = async (data: {
 		kind: string;
 		toolName?: string;
 		content?: string;
 		input?: unknown;
 		output?: unknown;
-	}) =>
-		prisma.agentStep.create({
+	}) => {
+		const step = await prisma.agentStep.create({
 			data: {
 				runId: run.id,
 				index: stepIndex++,
@@ -296,6 +378,13 @@ const runRestockAgent = async (
 				output: (data.output ?? undefined) as Prisma.InputJsonValue | undefined,
 			},
 		});
+		emitToUser(user.userId, "agent:step", {
+			runId: run.id,
+			index: step.index,
+			kind: step.kind,
+			toolName: step.toolName,
+		});
+	};
 
 	try {
 		// Deterministic baseline, always computed.
@@ -303,21 +392,20 @@ const runRestockAgent = async (
 		const supplierOptions = await rankSupplierOptions(
 			Array.from(new Set(candidates.map((candidate) => candidate.productId))),
 		);
-		const { proposals, unsourced } = buildDeterministicProposals(
+		({ proposals, unsourced } = buildDeterministicProposals(
 			candidates,
 			supplierOptions,
-		);
-		const proposalsJson = {
-			proposals,
-			unsourced,
-		} as unknown as Prisma.InputJsonValue;
+		));
+		await addStep({
+			kind: "PLAN",
+			content: `Checked stock, incoming deliveries and forecast demand: ${candidates.length} product(s) need restocking.`,
+		});
 
 		if (candidates.length === 0) {
-			return finishRun(run.id, {
+			return finish({
 				status: AgentRunStatus.NO_ACTION,
 				summary:
 					"No new purchase orders are needed: available stock, incoming deliveries and existing draft orders already cover forecast demand and reorder levels.",
-				proposals: proposalsJson,
 			});
 		}
 
@@ -326,10 +414,9 @@ const runRestockAgent = async (
 				kind: "ERROR",
 				content: "LLM not configured; returned deterministic suggestions.",
 			});
-			return finishRun(run.id, {
+			return finish({
 				status: AgentRunStatus.FALLBACK,
 				summary: fallbackSummary(proposals, unsourced),
-				proposals: proposalsJson,
 			});
 		}
 
@@ -339,21 +426,41 @@ const runRestockAgent = async (
 				candidate,
 			]),
 		);
-		const createdPoIds: string[] = [];
-		let draftsCreated = false;
+		const ordered = new Set<string>();
+		const pages = Math.ceil(candidates.length / PAGE_SIZE);
 
 		const tools = [
 			defineTool({
 				name: "get_restock_candidates",
 				description:
-					"List products that need restocking with forecast, available, incoming, reorder level and neededQuantity.",
+					"List products that need restocking, most urgent first, with forecast, available, incoming, reorder level and neededQuantity. Returns one page and the number of pages.",
 				parameters: {
 					type: "object",
-					properties: {},
-					additionalProperties: false,
+					properties: {
+						page: { type: "integer", description: "Starts at 1." },
+					},
 				},
-				schema: z.object({}).passthrough(),
-				run: async () => candidates,
+				schema: z.object({ page: z.number().int().min(1).optional() }),
+				run: async ({ page = 1 }) => ({
+					page,
+					pages,
+					total: candidates.length,
+					// Only what the decision needs. Short rows keep a page readable.
+					products: candidates
+						.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+						.map((row) => ({
+							productId: row.productId,
+							product: row.productName,
+							warehouseId: row.warehouseId,
+							warehouse: row.warehouseName,
+							neededQuantity: row.neededQuantity,
+							next30Days: row.monthlyForecast,
+							available: row.available,
+							incoming: row.incoming,
+							reorderLevel: row.reorderLevel,
+							lowStock: row.lowStock,
+						})),
+				}),
 			}),
 			defineTool({
 				name: "compare_suppliers",
@@ -370,7 +477,9 @@ const runRestockAgent = async (
 				run: async ({ productIds }) =>
 					productIds.map((productId) => ({
 						productId,
-						options: supplierOptions.get(productId) ?? [],
+						options: (supplierOptions.get(productId) ?? [])
+							.slice(0, MAX_SUPPLIER_OPTIONS)
+							.map(({ productId: _, ...option }) => option),
 					})),
 			}),
 			defineTool({
@@ -428,7 +537,7 @@ const runRestockAgent = async (
 			defineTool({
 				name: "create_draft_purchase_orders",
 				description:
-					"Create DRAFT purchase orders (one per supplier and warehouse). Call once. Prices come from the supplier price list. Drafts still need approval by another user.",
+					"Create DRAFT purchase orders (one per supplier and warehouse). A product can be ordered only once per warehouse in a run. Prices come from the supplier price list. Drafts still need approval by another user.",
 				parameters: {
 					type: "object",
 					properties: {
@@ -464,23 +573,23 @@ const runRestockAgent = async (
 				},
 				schema: createDraftsSchema,
 				run: async ({ orders }) => {
-					if (draftsCreated) {
-						throw new Error(
-							"Draft purchase orders were already created in this run.",
-						);
-					}
-
 					// Validate the whole plan before creating anything.
+					const inPlan = new Set<string>();
 					const plan = orders.map((order) => {
 						const items = order.items.map((item) => {
-							const candidate = candidateKeys.get(
-								`${order.warehouseId}:${item.productId}`,
-							);
+							const key = `${order.warehouseId}:${item.productId}`;
+							const candidate = candidateKeys.get(key);
 							if (!candidate) {
 								throw new Error(
 									`Product ${item.productId} does not need restocking in warehouse ${order.warehouseId}.`,
 								);
 							}
+							if (ordered.has(key) || inPlan.has(key)) {
+								throw new Error(
+									`${candidate.productName} is already ordered for ${candidate.warehouseName} in this run.`,
+								);
+							}
+							inPlan.add(key);
 							const option = supplierOptions
 								.get(item.productId)
 								?.find((entry) => entry.supplierId === order.supplierId);
@@ -503,14 +612,9 @@ const runRestockAgent = async (
 								unitPrice: option.unitPrice,
 							};
 						});
-						const productIds = items.map((item) => item.productId);
-						if (new Set(productIds).size !== productIds.length) {
-							throw new Error("A product appears twice in the same order.");
-						}
 						return { ...order, items };
 					});
 
-					draftsCreated = true;
 					const created = [];
 					for (const order of plan) {
 						const po = await purchaseOrderService.createPurchaseOrder(
@@ -524,6 +628,14 @@ const runRestockAgent = async (
 							{ userId: user.userId, role: user.role } as RequestUser,
 						);
 						createdPoIds.push(po.id);
+						for (const item of order.items) {
+							ordered.add(`${order.warehouseId}:${item.productId}`);
+						}
+						// Saved right away: a later failure must not hide these orders.
+						await prisma.agentRun.update({
+							where: { id: run.id },
+							data: { createdPoIds: { push: po.id } },
+						});
 						created.push({
 							purchaseOrderId: po.id,
 							poNumber: po.poNumber,
@@ -545,10 +657,15 @@ const runRestockAgent = async (
 				? `Prepare restock purchase orders for warehouse ${options.warehouseId}.`
 				: "Prepare restock purchase orders for all warehouses.",
 			tools,
-			maxToolCalls: MAX_TOOL_CALLS,
+			// Two reads and a create per page, with room to correct a mistake.
+			maxToolCalls: Math.min(40, 5 + pages * 3),
+			onUsage: (total) => {
+				usage = total;
+			},
 			onThought: (text) =>
 				addStep({ kind: "THOUGHT", content: text }).then(() => undefined),
 			onToolCall: async (entry) => {
+				toolCalls++;
 				await addStep({
 					kind: entry.ok ? "TOOL_CALL" : "ERROR",
 					toolName: entry.tool,
@@ -560,17 +677,12 @@ const runRestockAgent = async (
 			},
 		});
 
-		await prisma.agentRun.update({
-			where: { id: run.id },
-			data: { toolCalls: result.trace.length },
-		});
-
 		const total = await poTotal(createdPoIds);
 		if (createdPoIds.length > 0) {
 			await notifyApprovers(user.userId, createdPoIds.length, total, run.id);
 		}
 
-		return finishRun(run.id, {
+		return finish({
 			status:
 				createdPoIds.length > 0
 					? AgentRunStatus.AWAITING_APPROVAL
@@ -580,35 +692,24 @@ const runRestockAgent = async (
 				(createdPoIds.length > 0
 					? `Drafted ${createdPoIds.length} purchase order(s) totalling BDT ${total}.`
 					: "The agent did not create any purchase orders."),
-			proposals: proposalsJson,
-			createdPoIds,
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "Agent failed";
 		await addStep({ kind: "ERROR", content: message }).catch(() => undefined);
 
-		// LLM or network failure: fall back to deterministic suggestions.
-		const current = await prisma.agentRun.findUnique({
-			where: { id: run.id },
-			select: { createdPoIds: true },
-		});
-		const candidates = await getRestockCandidates(options.warehouseId).catch(
-			() => [],
-		);
-		const supplierOptions = await rankSupplierOptions(
-			candidates.map((candidate) => candidate.productId),
-		).catch(() => new Map());
-		const { proposals, unsourced } = buildDeterministicProposals(
-			candidates,
-			supplierOptions,
-		);
-		return finishRun(run.id, {
-			status:
-				current && current.createdPoIds.length > 0
-					? AgentRunStatus.AWAITING_APPROVAL
-					: AgentRunStatus.FALLBACK,
-			summary: `AI agent was unavailable (${message}). ${fallbackSummary(proposals, unsourced)}`,
-			proposals: { proposals, unsourced } as unknown as Prisma.InputJsonValue,
+		// Orders drafted before the failure are real and still need approval.
+		if (createdPoIds.length > 0) {
+			const total = await poTotal(createdPoIds).catch(() => 0);
+			await notifyApprovers(user.userId, createdPoIds.length, total, run.id);
+			return finish({
+				status: AgentRunStatus.AWAITING_APPROVAL,
+				summary: `Drafted ${createdPoIds.length} purchase order(s) totalling BDT ${total.toFixed(2)}, then the AI stopped responding. Review the drafts. Other products may still need ordering.`,
+				error: message,
+			});
+		}
+		return finish({
+			status: AgentRunStatus.FALLBACK,
+			summary: `The AI did not respond, so no orders were created. ${fallbackSummary(proposals, unsourced)}`,
 			error: message,
 		});
 	}
@@ -635,7 +736,7 @@ const fallbackSummary = (proposals: Proposal[], unsourced: string[]) => {
 	}
 	const total = proposals.reduce((sum, proposal) => sum + proposal.total, 0);
 	const parts = [
-		`Suggested ${proposals.length} purchase order(s) totalling BDT ${total.toFixed(2)}, using the best-scored supplier for each product. No orders were created; review the suggestions and create POs manually.`,
+		`Suggested ${proposals.length} purchase order(s) totalling BDT ${total.toFixed(2)}, using the best-scored supplier for each product. Review them and create the orders you want.`,
 	];
 	if (unsourced.length > 0) {
 		parts.push(`No active supplier for: ${unsourced.join(", ")}.`);
@@ -672,7 +773,8 @@ const finishRun = (
 		status: AgentRunStatus;
 		summary: string;
 		proposals?: Prisma.InputJsonValue;
-		createdPoIds?: string[];
+		usage?: TokenUsage;
+		toolCalls?: number;
 		error?: string;
 	},
 ) =>
@@ -682,7 +784,8 @@ const finishRun = (
 			status: data.status,
 			summary: data.summary,
 			proposals: data.proposals,
-			...(data.createdPoIds ? { createdPoIds: data.createdPoIds } : {}),
+			...data.usage,
+			...(data.toolCalls === undefined ? {} : { toolCalls: data.toolCalls }),
 			error: data.error ?? null,
 			finishedAt: new Date(),
 		},
@@ -698,10 +801,9 @@ export const runScheduledRestock = async () => {
 		select: { id: true, role: true },
 	});
 	if (!admin) return null;
-	return runRestockAgent(
-		{ userId: admin.id, role: admin.role },
-		{ trigger: AgentTrigger.SCHEDULED },
-	);
+	const actor = { userId: admin.id, role: admin.role };
+	const options = { trigger: AgentTrigger.SCHEDULED };
+	return executeRun(await createRun(actor, options), actor, options);
 };
 
 const listRuns = async (query: {

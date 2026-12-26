@@ -20,6 +20,11 @@ model Shipment {
   returnCheckedById String?
   returnNote        String?        @db.Text
   version           Int            @default(0)
+  // Last position the driver chose to share. Only the latest is kept.
+  lastLatitude      Float?
+  lastLongitude     Float?
+  lastAccuracy      Float?
+  lastLocationAt    DateTime?      @db.Timestamptz(3)
 
   salesOrder      SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
   driver          User?      @relation("ShipmentDriver", fields: [driverId], references: [id], onDelete: Restrict)

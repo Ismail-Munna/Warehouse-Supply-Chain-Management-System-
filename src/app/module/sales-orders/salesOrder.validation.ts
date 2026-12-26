@@ -93,6 +93,7 @@ const pickScanSchema = z.object({
 			barcode: z.string().trim().min(1).max(100).optional(),
 			productId: uuidParam("product").optional(),
 			quantity: z.coerce.number().int().positive().optional(),
+			idempotencyKey: z.string().trim().min(1).max(255).optional(),
 		})
 		.refine(
 			(data) => Boolean(data.barcode) !== Boolean(data.productId),

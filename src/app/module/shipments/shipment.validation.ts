@@ -44,6 +44,15 @@ const updateStatusSchema = z.object({
 		),
 });
 
+const shareLocationSchema = z.object({
+	params: shipmentIdParam,
+	body: z.object({
+		latitude: z.number().min(-90).max(90),
+		longitude: z.number().min(-180).max(180),
+		accuracy: z.number().min(0).max(100000).optional(),
+	}),
+});
+
 const proofSchema = z.object({
 	params: shipmentIdParam,
 	body: z.object({
@@ -92,6 +101,7 @@ export const shipmentValidation = {
 	listShipmentsSchema,
 	shipmentIdSchema,
 	updateStatusSchema,
+	shareLocationSchema,
 	proofSchema,
 	rescheduleSchema,
 	returnSchema,
@@ -101,6 +111,7 @@ export type ListShipmentsQuery = z.infer<typeof listShipmentsSchema>["query"];
 export type UpdateShipmentStatusInput = z.infer<
 	typeof updateStatusSchema
 >["body"];
+export type ShareLocationInput = z.infer<typeof shareLocationSchema>["body"];
 export type ProofInput = z.infer<typeof proofSchema>["body"];
 export type RescheduleInput = z.infer<typeof rescheduleSchema>["body"];
 export type ReturnShipmentInput = z.infer<typeof returnSchema>["body"];

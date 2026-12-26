@@ -8,9 +8,12 @@ import express, {
 } from "express";
 import httpStatus from "http-status";
 import config from "./app/config/index.js";
+import { audit } from "./app/middleware/audit.js";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler.js";
 import { notFound } from "./app/middleware/notFound.js";
+import { originCheck } from "./app/middleware/originCheck.js";
 import { AiRoutes } from "./app/module/ai/ai.route.js";
+import { AuditRoutes } from "./app/module/audit/audit.route.js";
 import { AuthRoutes } from "./app/module/auth/auth.route.js";
 import { CategoryRoutes } from "./app/module/category/category.route.js";
 import { CompanyRoutes } from "./app/module/company/company.route.js";
@@ -36,6 +39,9 @@ import { WarehouseRoutes } from "./app/module/warehouse/warehouse.route.js";
 
 const app: Application = express();
 
+// Read the visitor's real address from the proxy, for rate limits.
+app.set("trust proxy", config.trust_proxy);
+
 app.use(
 	cors({
 		origin: config.frontend_url || true,
@@ -43,7 +49,6 @@ app.use(
 	}),
 );
 
-app.use(express.urlencoded({ extended: true }));
 app.use(
 	express.json({
 		verify: (req, _res, buf) => {
@@ -52,8 +57,10 @@ app.use(
 	}),
 );
 app.use(cookieParser());
+app.use(originCheck);
 
 const v1Router = Router();
+v1Router.use(audit);
 v1Router.get("/", (_req: Request, res: Response) => {
 	res.status(httpStatus.OK).json({
 		success: true,
@@ -84,6 +91,7 @@ v1Router.use("/dashboard", DashboardRoutes);
 v1Router.use("/reports", ReportRoutes);
 v1Router.use("/forecasts", ForecastRoutes);
 v1Router.use("/ai", AiRoutes);
+v1Router.use("/audit", AuditRoutes);
 
 app.use("/api/v1", v1Router);
 

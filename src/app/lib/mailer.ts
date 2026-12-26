@@ -181,143 +181,136 @@ const logMailerError = (context: string, to: string, error: unknown) => {
 };
 
 const validateBrevoConfig = () => {
-    const missing: string[] = [];
+	const missing: string[] = [];
 
-    if (!config.brevo_api_key) {
-        missing.push("BREVO_API_KEY");
-    }
+	if (!config.brevo_api_key) {
+		missing.push("BREVO_API_KEY");
+	}
 
-    if (!config.email_from ||
-        config.email_from === "no-reply@stockflow.local") {
-        missing.push("EMAIL_FROM");
-    }
+	if (!config.email_from || config.email_from === "no-reply@stockflow.local") {
+		missing.push("EMAIL_FROM");
+	}
 
-    if (missing.length > 0) {
-        throw new EmailDeliveryError(
-            httpStatus.SERVICE_UNAVAILABLE,
-            "EMAIL_NOT_CONFIGURED",
-            `Missing environment variable(s): ${missing.join(", ")}.`,
-        );
-    }
+	if (missing.length > 0) {
+		throw new EmailDeliveryError(
+			httpStatus.SERVICE_UNAVAILABLE,
+			"EMAIL_NOT_CONFIGURED",
+			`Missing environment variable(s): ${missing.join(", ")}.`,
+		);
+	}
 };
 
 const brevoRequest = async (
-    endpoint: string,
-    method: "GET" | "POST",
-    payload?: object,
+	endpoint: string,
+	method: "GET" | "POST",
+	payload?: object,
 ) => {
-    validateBrevoConfig();
+	validateBrevoConfig();
 
-    const controller = new AbortController();
-    const timeout = setTimeout(
-        () => controller.abort(),
-        config.brevo_timeout_ms,
-    );
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), config.brevo_timeout_ms);
 
-    try {
-        const response = await fetch(
-            `https://api.brevo.com/v3${endpoint}`,
-            {
-                method,
-                headers: {
-                    "api-key": config.brevo_api_key,
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                },
-                ...(payload ? {
-                    body: JSON.stringify(payload),
-                } : {}),
-                signal: controller.signal,
-            },
-        );
+	try {
+		const response = await fetch(`https://api.brevo.com/v3${endpoint}`, {
+			method,
+			headers: {
+				"api-key": config.brevo_api_key,
+				"Content-Type": "application/json",
+				Accept: "application/json",
+			},
+			...(payload
+				? {
+						body: JSON.stringify(payload),
+					}
+				: {}),
+			signal: controller.signal,
+		});
 
-        if (!response.ok) {
-            const code =
-                response.status === 401 || response.status === 403
-                    ? "BREVO_AUTH_FAILED"
-                    : response.status === 429
-                        ? "BREVO_RATE_LIMIT"
-                        : "BREVO_DELIVERY_FAILED";
+		if (!response.ok) {
+			const code =
+				response.status === 401 || response.status === 403
+					? "BREVO_AUTH_FAILED"
+					: response.status === 429
+						? "BREVO_RATE_LIMIT"
+						: "BREVO_DELIVERY_FAILED";
 
-            throw new EmailDeliveryError(
-                response.status === 429
-                    ? httpStatus.SERVICE_UNAVAILABLE
-                    : httpStatus.BAD_GATEWAY,
-                code,
-                `Brevo API request failed (HTTP ${response.status}).`,
-            );
-        }
+			throw new EmailDeliveryError(
+				response.status === 429
+					? httpStatus.SERVICE_UNAVAILABLE
+					: httpStatus.BAD_GATEWAY,
+				code,
+				`Brevo API request failed (HTTP ${response.status}).`,
+			);
+		}
 
-        return await response.json() as {
-            messageId?: string;
-        };
-    } catch (error) {
-        if (error instanceof EmailDeliveryError) {
-            throw error;
-        }
+		return (await response.json()) as {
+			messageId?: string;
+		};
+	} catch (error) {
+		if (error instanceof EmailDeliveryError) {
+			throw error;
+		}
 
-        throw new EmailDeliveryError(
-            httpStatus.SERVICE_UNAVAILABLE,
-            "BREVO_CONNECTION_FAILED",
-            "Unable to complete the Brevo API request.",
-        );
-    } finally {
-        clearTimeout(timeout);
-    }
+		throw new EmailDeliveryError(
+			httpStatus.SERVICE_UNAVAILABLE,
+			"BREVO_CONNECTION_FAILED",
+			"Unable to complete the Brevo API request.",
+		);
+	} finally {
+		clearTimeout(timeout);
+	}
 };
 
 const sendBrevoEmail = async (
-    options: MailOptions,
+	options: MailOptions,
 ): Promise<SendEmailResult> => {
-    const result = await brevoRequest(
-        "/smtp/email",
-        "POST",
-        {
-            sender: {
-                name: "StockFlow",
-                email: config.email_from,
-            },
-            to: [{ email: options.to }],
-            replyTo: {
-                email: config.email_from,
-            },
-            subject: options.subject,
-            textContent: options.text,
-            ...(options.html ? {
-                htmlContent: options.html,
-            } : {}),
-            ...(options.attachments?.length ? {
-                attachment: options.attachments.map(
-                    (attachment) => ({
-                        name: attachment.filename,
-                        content: attachment.content.toString("base64"),
-                    }),
-                ),
-            } : {}),
-        },
-    );
+	const result = await brevoRequest("/smtp/email", "POST", {
+		sender: {
+			name: "StockFlow",
+			email: config.email_from,
+		},
+		to: [{ email: options.to }],
+		replyTo: {
+			email: config.email_from,
+		},
+		subject: options.subject,
+		textContent: options.text,
+		...(options.html
+			? {
+					htmlContent: options.html,
+				}
+			: {}),
+		...(options.attachments?.length
+			? {
+					attachment: options.attachments.map((attachment) => ({
+						name: attachment.filename,
+						content: attachment.content.toString("base64"),
+					})),
+				}
+			: {}),
+	});
 
-    if (!result.messageId) {
-        throw new EmailDeliveryError(
-            httpStatus.BAD_GATEWAY,
-            "BREVO_DELIVERY_FAILED",
-            "Brevo did not return a message ID.",
-        );
-    }
+	if (!result.messageId) {
+		throw new EmailDeliveryError(
+			httpStatus.BAD_GATEWAY,
+			"BREVO_DELIVERY_FAILED",
+			"Brevo did not return a message ID.",
+		);
+	}
 
-    console.log("[mailer] Email accepted by Brevo", {
-        to: maskEmailAddress(options.to),
-        messageId: result.messageId,
-    });
+	console.log("[mailer] Email accepted by Brevo", {
+		to: maskEmailAddress(options.to),
+		messageId: result.messageId,
+	});
 
-    return {
-        sent: true,
-        deliveryStatus: "accepted_by_brevo",
-        mode: "brevo",
-        messageId: result.messageId,
-        accepted: [options.to],
-        rejected: [],
-    };
+	return {
+		sent: true,
+		deliveryStatus: "accepted_by_brevo",
+		mode: "brevo",
+		messageId: result.messageId,
+		accepted: [options.to],
+		rejected: [],
+	};
 };
 
 export const verifyEmailTransport = async (): Promise<{
@@ -327,25 +320,25 @@ export const verifyEmailTransport = async (): Promise<{
 	errorMessage?: string;
 }> => {
 	if (config.email_mode === "brevo") {
-        try {
-            await brevoRequest("/account", "GET");
+		try {
+			await brevoRequest("/account", "GET");
 
-            console.log("[mailer] Brevo API authentication verified.");
+			console.log("[mailer] Brevo API authentication verified.");
 
-            return { ok: true, mode: "brevo" };
-        } catch (error) {
-            const classified = classifyEmailError(error);
+			return { ok: true, mode: "brevo" };
+		} catch (error) {
+			const classified = classifyEmailError(error);
 
-            return {
-                ok: false,
-                mode: "brevo",
-                errorCode: classified.code,
-                errorMessage: classified.message,
-            };
-        }
-    }
+			return {
+				ok: false,
+				mode: "brevo",
+				errorCode: classified.code,
+				errorMessage: classified.message,
+			};
+		}
+	}
 
-    if (config.email_mode === "console" && config.env !== "production") {
+	if (config.email_mode === "console" && config.env !== "production") {
 		console.warn(
 			"[mailer] Console testing mode is active (EMAIL_MODE=console). Real emails will not be delivered.",
 		);
@@ -385,10 +378,10 @@ export const sendEmail = async (
 	options: MailOptions,
 ): Promise<SendEmailResult> => {
 	if (config.email_mode === "brevo") {
-        return await sendBrevoEmail(options);
-    }
+		return await sendBrevoEmail(options);
+	}
 
-if (config.email_mode === "console" && config.env !== "production") {
+	if (config.email_mode === "console" && config.env !== "production") {
 		console.log(
 			`[mailer:console] To: ${maskEmailAddress(options.to)} | Subject: ${options.subject}`,
 		);
@@ -481,7 +474,9 @@ export const trySendEmail = async (
 			mode:
 				config.email_mode === "console" && config.env !== "production"
 					? "console"
-					: config.email_mode === "brevo" ? "brevo" : "smtp",
+					: config.email_mode === "brevo"
+						? "brevo"
+						: "smtp",
 			errorCode: classified.code,
 			errorMessage: classified.message,
 		};

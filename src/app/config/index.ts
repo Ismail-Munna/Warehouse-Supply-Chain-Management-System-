@@ -20,6 +20,8 @@ const envSchema = z.object({
 		.enum(["development", "test", "production"])
 		.default("development"),
 	PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+	// Proxies between the internet and this server (hosting load balancer = 1).
+	TRUST_PROXY: z.coerce.number().int().min(0).max(10).optional(),
 	FRONTEND_URL: z.string().trim().url().default("http://localhost:3000"),
 	DATABASE_URL: z.string().default(""),
 	BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(16).default(10),
@@ -32,8 +34,8 @@ const envSchema = z.object({
 	REDIS_HOST: z.string().trim().default("localhost"),
 	REDIS_PORT: z.string().trim().default("6379"),
 	EMAIL_MODE: z.enum(["smtp", "console", "brevo"]).default("smtp"),
-        BREVO_API_KEY: z.string().trim().default(""),
-        BREVO_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+	BREVO_API_KEY: z.string().trim().default(""),
+	BREVO_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
 	SMTP_HOST: z.string().trim().default(""),
 	SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
 	SMTP_SECURE: optionalBooleanFromEnv(false),
@@ -84,6 +86,7 @@ const resolvedEmailFrom =
 const config = {
 	env: env.NODE_ENV,
 	port: env.PORT,
+	trust_proxy: env.TRUST_PROXY ?? (env.NODE_ENV === "production" ? 1 : 0),
 	frontend_url: env.FRONTEND_URL,
 	database_url: env.DATABASE_URL,
 	bcrypt_salt_rounds: env.BCRYPT_SALT_ROUNDS,
@@ -96,8 +99,8 @@ const config = {
 	redis_host: env.REDIS_HOST,
 	redis_port: env.REDIS_PORT,
 	email_mode: env.EMAIL_MODE,
-        brevo_api_key: env.BREVO_API_KEY,
-        brevo_timeout_ms: env.BREVO_TIMEOUT_MS,
+	brevo_api_key: env.BREVO_API_KEY,
+	brevo_timeout_ms: env.BREVO_TIMEOUT_MS,
 	smtp_host: env.SMTP_HOST,
 	smtp_port: env.SMTP_PORT,
 	smtp_secure: env.SMTP_SECURE,
@@ -120,6 +123,9 @@ const config = {
 	llm_base_url: process.env.LLM_BASE_URL || "",
 	llm_model: process.env.LLM_MODEL || "",
 	llm_timeout_ms: Number(process.env.LLM_TIMEOUT_MS) || 60000,
+	// Price per million tokens in USD, to estimate spending. 0 hides the estimate.
+	llm_input_price: Number(process.env.LLM_INPUT_PRICE_PER_MILLION) || 0,
+	llm_output_price: Number(process.env.LLM_OUTPUT_PRICE_PER_MILLION) || 0,
 	// Scheduled AI jobs (cron syntax, server time). Set to "off" to disable.
 	ai_restock_cron: process.env.AI_RESTOCK_CRON || "0 1 * * *",
 	ai_anomaly_cron: process.env.AI_ANOMALY_CRON || "30 20 * * *",
