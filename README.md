@@ -75,7 +75,7 @@ The API is at `http://localhost:5000/api/v1`. Sign in with `ADMIN_EMAIL` and `AD
 | `sales@stockflow.local` | Sales officer |
 | `driver@stockflow.local` | Driver |
 
-The demo driver has no warehouse. Assign one under Users before dispatching an order.
+The driver covers both warehouses, and every product has a barcode, so you can try picking, dispatch and live delivery tracking straight away. A demo driver created before this change needs a warehouse, set under Users.
 
 ### Scripts
 

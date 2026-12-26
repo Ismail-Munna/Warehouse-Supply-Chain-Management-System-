@@ -13,6 +13,9 @@ const getCookieToken = (req: Request, name: string) =>
 const login = catchAsync(async (req: Request, res: Response) => {
 	const result = await authService.login(req.body);
 
+	// Signing in has no session yet, so the audit log needs the name from here.
+	res.locals.actor = result.user;
+
 	setAuthCookies(res, result.accessToken, result.refreshToken);
 
 	sendResponse(res, {

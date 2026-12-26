@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { redisClient } from "../lib/redis.js";
 import { computeAvailableStock, isBatchExpired } from "./inventory.js";
 import { getAlertRecipientIds, notifyUsers } from "./notifications.js";
+import { plural } from "./plural.js";
 
 export const refreshLowStockAlert = async (
 	warehouseId: string,
@@ -138,7 +139,7 @@ export const runExpiryAlerts = async () => {
 				: `Expiring soon: ${item.productName}`,
 			message: expired
 				? `Batch ${item.batchNumber} of ${item.productName} (${item.productSku}) at ${item.warehouseName} expired on ${item.expiryDate.toISOString().slice(0, 10)}. Quantity on hand: ${item.quantity}.`
-				: `Batch ${item.batchNumber} of ${item.productName} (${item.productSku}) at ${item.warehouseName} expires in ${daysToExpiry} day(s) on ${item.expiryDate.toISOString().slice(0, 10)}. Quantity on hand: ${item.quantity}.`,
+				: `Batch ${item.batchNumber} of ${item.productName} (${item.productSku}) at ${item.warehouseName} expires in ${plural(daysToExpiry, "day")} on ${item.expiryDate.toISOString().slice(0, 10)}. Quantity on hand: ${item.quantity}.`,
 			data: {
 				warehouseId: item.warehouseId,
 				productId: item.productId,

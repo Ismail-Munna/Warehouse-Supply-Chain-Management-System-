@@ -26,8 +26,12 @@ import { emitToUser } from "../../lib/socket.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
 import { notifyUsers } from "../../utils/notifications.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
+import { plural } from "../../utils/plural.js";
 import { forecastService } from "../forecasts/forecast.service.js";
 import { purchaseOrderService } from "../purchase-orders/purchaseOrder.service.js";
+
+const money = (value: number | string) =>
+	`BDT ${Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 const MAX_QUANTITY_FACTOR = 1.5;
 /** Products shown to the model at a time, so none are cut off. */
@@ -270,7 +274,7 @@ export const closeStaleRuns = async () => {
 				? AgentRunStatus.AWAITING_APPROVAL
 				: AgentRunStatus.FAILED,
 			summary: run.createdPoIds.length
-				? `The run was interrupted after drafting ${run.createdPoIds.length} purchase order(s). Review them before running the agent again.`
+				? `The run was interrupted after drafting ${plural(run.createdPoIds.length, "purchase order")}. Review them before running the agent again.`
 				: "The run was interrupted before it created any orders. Run the agent again.",
 			error: "Interrupted",
 		});
@@ -398,7 +402,7 @@ const executeRun = async (
 		));
 		await addStep({
 			kind: "PLAN",
-			content: `Checked stock, incoming deliveries and forecast demand: ${candidates.length} product(s) need restocking.`,
+			content: `Checked stock, incoming deliveries and forecast demand: ${plural(candidates.length, "product")} need restocking.`,
 		});
 
 		if (candidates.length === 0) {
@@ -690,7 +694,7 @@ const executeRun = async (
 			summary:
 				result.finalText ||
 				(createdPoIds.length > 0
-					? `Drafted ${createdPoIds.length} purchase order(s) totalling BDT ${total}.`
+					? `Drafted ${plural(createdPoIds.length, "purchase order")} totalling ${money(total)}.`
 					: "The agent did not create any purchase orders."),
 		});
 	} catch (error) {
@@ -703,7 +707,7 @@ const executeRun = async (
 			await notifyApprovers(user.userId, createdPoIds.length, total, run.id);
 			return finish({
 				status: AgentRunStatus.AWAITING_APPROVAL,
-				summary: `Drafted ${createdPoIds.length} purchase order(s) totalling BDT ${total.toFixed(2)}, then the AI stopped responding. Review the drafts. Other products may still need ordering.`,
+				summary: `Drafted ${plural(createdPoIds.length, "purchase order")} totalling ${money(total)}, then the AI stopped responding. Review the drafts. Other products may still need ordering.`,
 				error: message,
 			});
 		}
@@ -736,7 +740,7 @@ const fallbackSummary = (proposals: Proposal[], unsourced: string[]) => {
 	}
 	const total = proposals.reduce((sum, proposal) => sum + proposal.total, 0);
 	const parts = [
-		`Suggested ${proposals.length} purchase order(s) totalling BDT ${total.toFixed(2)}, using the best-scored supplier for each product. Review them and create the orders you want.`,
+		`Suggested ${plural(proposals.length, "purchase order")} totalling ${money(total)}, using the best-scored supplier for each product. Review them and create the orders you want.`,
 	];
 	if (unsourced.length > 0) {
 		parts.push(`No active supplier for: ${unsourced.join(", ")}.`);
@@ -762,7 +766,7 @@ const notifyApprovers = async (
 		userIds: approvers.map((approver) => approver.id),
 		type: NotificationType.PURCHASE,
 		title: "AI Restock Agent drafted purchase orders",
-		message: `${count} draft purchase order(s) totalling BDT ${total.toFixed(2)} are waiting for your approval.`,
+		message: `${plural(count, "draft purchase order")} totalling ${money(total)} are waiting for your approval.`,
 		data: { agentRunId: runId },
 	}).catch((error) => console.error("Restock notification failed:", error));
 };

@@ -27,6 +27,7 @@ import {
 	notifyUsers,
 } from "../../utils/notifications.js";
 import { buildMeta, getPagination } from "../../utils/pagination.js";
+import { plural } from "../../utils/plural.js";
 import { getWarehouseScopeIds } from "../../utils/warehouseScope.js";
 
 /**
@@ -262,7 +263,7 @@ const detectAdjustmentSpikes = async (
 			usual > 0
 				? `Stock decreases recorded under ${name}'s account were ${round(series.current / usual, 1)}× their usual ${ctx.windowDays}-day level (${money(series.current)} vs about ${money(usual)}).`
 				: `${money(series.current)} of stock decreases recorded under ${name}'s account, with none in the previous ${BASELINE_WINDOWS} periods.`,
-			`${series.currentCount} adjustment(s) totalling ${series.currentUnits} unit(s) in ${series.warehouses.size} warehouse(s).`,
+			`${plural(series.currentCount, "adjustment")} totalling ${plural(series.currentUnits, "unit")} in ${plural(series.warehouses.size, "warehouse")}.`,
 		];
 		if (byUser.size > 2 && peerMedian > 0 && series.current >= 3 * peerMedian) {
 			reasons.push(
@@ -306,7 +307,7 @@ const detectAdjustmentSpikes = async (
 			subjectKey: key,
 			title: `Possible shrinkage of ${product} in ${warehouse}`,
 			reasons: [
-				`${series.currentUnits} unit(s) (${money(series.current)}) written down by adjustment in the last ${ctx.windowDays} days.`,
+				`${plural(series.currentUnits, "unit")} (${money(series.current)}) written down by adjustment in the last ${ctx.windowDays} days.`,
 				usual > 0
 					? `That is ${round(series.current / usual, 1)}× the usual level for this product here.`
 					: `No write-downs for this product here in the previous ${BASELINE_WINDOWS} periods.`,
@@ -397,7 +398,7 @@ const detectAfterHours = async (ctx: ScanContext): Promise<Detected[]> => {
 			title: `After-hours stock activity under ${name}'s account`,
 			reasons: [
 				`${series.current} of ${series.total} stock movements (${Math.round(share * 100)}%) were recorded outside 08:00–20:00 Dhaka time.`,
-				`Usually about ${round(median(series.history), 1)} after-hours movement(s) per ${ctx.windowDays}-day period.`,
+				`Usually about ${plural(round(median(series.history), 1), "after-hours movement")} per ${ctx.windowDays}-day period.`,
 				series.value > 0
 					? `Outbound or written-down stock in those movements: ${money(series.value)}.`
 					: "None of them removed stock.",
@@ -621,9 +622,9 @@ const detectTransferLoss = async (ctx: ScanContext): Promise<Detected[]> => {
 		results.push({
 			type: AnomalyType.TRANSFER_LOSS,
 			subjectKey: transfer.id,
-			title: `Transfer ${transfer.transferNumber} arrived with ${lost} unit(s) missing or damaged`,
+			title: `Transfer ${transfer.transferNumber} arrived with ${plural(lost, "unit")} missing or damaged`,
 			reasons: [
-				`${source} → ${destination}: ${missing} unit(s) missing and ${damaged} damaged out of ${sent} sent (${Math.round(rate * 100)}%).`,
+				`${source} → ${destination}: ${plural(missing, "unit")} missing and ${damaged} damaged out of ${sent} sent (${Math.round(rate * 100)}%).`,
 				`Usual loss on this route is ${round(expected * 100, 1)}%.`,
 				`Value lost: ${money(value)}.`,
 				"Unexplained variance: check the transfer difference reasons and the vehicle handover.",
@@ -716,10 +717,10 @@ const detectSalesSpikes = async (ctx: ScanContext): Promise<Detected[]> => {
 			subjectKey: key,
 			title: `Sales spike: ${ctx.productNames.get(productId) ?? "a product"} in ${ctx.warehouseNames.get(warehouseId) ?? "a warehouse"}`,
 			reasons: [
-				`${entry.current} unit(s) ordered in the last ${ctx.windowDays} days vs a usual ${round(usual, 1)} (${round(entry.current / Math.max(usual, 1), 1)}×).`,
+				`${plural(entry.current, "unit")} ordered in the last ${ctx.windowDays} days vs a usual ${round(usual, 1)} (${round(entry.current / Math.max(usual, 1), 1)}×).`,
 				topCustomerShare >= 0.6
 					? `${Math.round(topCustomerShare * 100)}% of it came from a single customer.`
-					: `Spread across ${entry.customers.size} customer(s).`,
+					: `Spread across ${plural(entry.customers.size, "customer")}.`,
 				"Check for a data-entry error before reordering; if demand is real, review the forecast.",
 			],
 			score: round(z),

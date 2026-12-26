@@ -66,6 +66,16 @@ let counter = 0;
 const docNo = (prefix: string) =>
 	`${prefix}-DEMO-${String(++counter).padStart(5, "0")}`;
 
+// EAN-13 in the 20 prefix reserved for in-store use, so it never matches a real product.
+const storeBarcode = (number: number) => {
+	const body = `20${String(number).padStart(10, "0")}`;
+	const sum = [...body].reduce(
+		(total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1),
+		0,
+	);
+	return `${body}${(10 - (sum % 10)) % 10}`;
+};
+
 const main = async () => {
 	const admin = await prisma.user.findFirst({
 		where: { role: UserRole.ADMIN },
@@ -146,11 +156,16 @@ const main = async () => {
 		UserRole.SALES_OFFICER,
 		{ employeeCode: "EMP-106" },
 	);
-	await user("Jamal Mia", "driver@stockflow.local", UserRole.DRIVER, {
-		employeeCode: "EMP-107",
-		vehicleNumber: "DHA-METRO-11-2345",
-		licenceNumber: "DL-889911",
-	});
+	const jamal = await user(
+		"Jamal Mia",
+		"driver@stockflow.local",
+		UserRole.DRIVER,
+		{
+			employeeCode: "EMP-107",
+			vehicleNumber: "DHA-METRO-11-2345",
+			licenceNumber: "DL-889911",
+		},
+	);
 
 	// Warehouses and bins (Zone → Rack → Shelf → Bin)
 	const makeWarehouse = async (code: string, name: string, city: string) => {
@@ -213,6 +228,8 @@ const main = async () => {
 			{ userId: rahim.id, warehouseId: dhk.warehouse.id },
 			{ userId: karim.id, warehouseId: dhk.warehouse.id },
 			{ userId: karim.id, warehouseId: ctg.warehouse.id },
+			{ userId: jamal.id, warehouseId: dhk.warehouse.id },
+			{ userId: jamal.id, warehouseId: ctg.warehouse.id },
 		],
 	});
 
@@ -385,10 +402,11 @@ const main = async () => {
 		product: { id: string; name: string };
 		spec: (typeof specs)[number];
 	}> = [];
-	for (const spec of specs) {
+	for (const [index, spec] of specs.entries()) {
 		const product = await prisma.product.create({
 			data: {
 				sku: spec.sku,
+				barcode: storeBarcode(index + 1),
 				name: spec.name,
 				categoryId: spec.categoryId,
 				unitId: spec.unitId,

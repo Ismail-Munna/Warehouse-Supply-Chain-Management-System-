@@ -37,12 +37,13 @@ export const audit = (req: Request, res: Response, next: NextFunction) => {
 	}
 	res.on("finish", () => {
 		if (res.statusCode >= 400) return;
+		const actor = res.locals.actor;
 		prisma.auditLog
 			.create({
 				data: {
-					userId: req.user?.userId ?? null,
-					userName: req.user?.name ?? null,
-					role: req.user?.role ?? null,
+					userId: req.user?.userId ?? actor?.id ?? null,
+					userName: req.user?.name ?? actor?.name ?? null,
+					role: req.user?.role ?? actor?.role ?? null,
 					method: req.method,
 					path: path.slice(0, 500),
 					status: res.statusCode,
