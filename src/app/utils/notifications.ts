@@ -47,7 +47,9 @@ export const notifyUsers = async (payload: NotifyPayload) => {
 	}
 
 	if (payload.email) {
-		const results = await Promise.allSettled(
+		// Email delivery can take up to the configured SMTP/Brevo timeout. Do not
+		// hold up the API request on it.
+		void Promise.allSettled(
 			users.map((user) =>
 				sendEmail({
 					to: user.email,
@@ -56,20 +58,20 @@ export const notifyUsers = async (payload: NotifyPayload) => {
 					html: `<p>${payload.message}</p>`,
 				}),
 			),
-		);
-
-		results.forEach((result, index) => {
-			if (result.status === "rejected") {
-				const recipient = users[index]?.email ?? "unknown";
-				console.error("[notifications] Failed to send alert email:", {
-					to: recipient,
-					subject: payload.title,
-					reason:
-						result.reason instanceof Error
-							? result.reason.message
-							: String(result.reason),
-				});
-			}
+		).then((results) => {
+			results.forEach((result, index) => {
+				if (result.status === "rejected") {
+					const recipient = users[index]?.email ?? "unknown";
+					console.error("[notifications] Failed to send alert email:", {
+						to: recipient,
+						subject: payload.title,
+						reason:
+							result.reason instanceof Error
+								? result.reason.message
+								: String(result.reason),
+					});
+				}
+			});
 		});
 	}
 

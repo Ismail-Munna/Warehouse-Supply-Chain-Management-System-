@@ -8,7 +8,7 @@ import {
 	UserStatus,
 } from "../../../generated/prisma/enums.js";
 import { AppError } from "../../errors/AppError.js";
-import { prisma } from "../../lib/prisma.js";
+import { prisma, stockTransactionOptions } from "../../lib/prisma.js";
 import { emitToWarehouse } from "../../lib/socket.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
 import { refreshLowStockAlert } from "../../utils/alerts.js";
@@ -487,11 +487,10 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 			});
 		}
 
-		const refreshedItems = await tx.purchaseOrderItem.findMany({
-			where: { purchaseOrderId: po.id },
-		});
-		const allReceived = refreshedItems.every(
-			(item) => item.acceptedQuantity >= item.quantity,
+		const allReceived = po.items.every(
+			(item) =>
+				item.acceptedQuantity + (acceptedByPoItem.get(item.id) ?? 0) >=
+				item.quantity,
 		);
 
 		await tx.purchaseOrder.update({
@@ -504,57 +503,86 @@ const createGrn = async (payload: CreateGrnInput, user: RequestUser) => {
 			},
 		});
 
-		const refreshedGrn = await tx.gRN.findUnique({
-			where: { id: createdGrn.id },
-			include: grnInclude,
-		});
-		if (!refreshedGrn) {
-			throw new AppError(httpStatus.NOT_FOUND, "GRN not found");
-		}
-
 		return {
-			grn: refreshedGrn,
+			createdGrn,
+			putawaySummaryItems: preparedItems.map((item) => ({
+				acceptedQuantity: item.acceptedQuantity,
+				locationId: item.locationId,
+				putawayAt: item.locationId ? putawayTimestamp : null,
+			})),
 			putawayProductIds: preparedItems
 				.filter((item) => Boolean(item.locationId) && item.acceptedQuantity > 0)
 				.map((item) => item.productId),
 		};
-	});
+	}, stockTransactionOptions);
 
+	// Keep relation-heavy reads outside the interactive transaction so the
+	// transaction only contains the write-critical stock and status updates.
+	const refreshedGrn = await prisma.gRN
+		.findUnique({
+			where: { id: result.createdGrn.id },
+			include: grnInclude,
+		})
+		.catch((error) => {
+			console.error("Failed to load committed GRN:", error);
+			return null;
+		});
+
+	const grn =
+		refreshedGrn ??
+		({
+			...result.createdGrn,
+			items: result.putawaySummaryItems,
+		} as typeof result.createdGrn & {
+			items: typeof result.putawaySummaryItems;
+		});
+
+	// The GRN is already committed at this point. Post-commit side effects must
+	// never turn a successful receipt into a 5xx response.
 	if (result.putawayProductIds.length > 0) {
-		for (const productId of result.putawayProductIds) {
-			await refreshLowStockAlert(result.grn.warehouseId, productId);
+		try {
+			for (const productId of result.putawayProductIds) {
+				await refreshLowStockAlert(grn.warehouseId, productId);
+			}
+			emitToWarehouse(grn.warehouseId, "stock:updated", {
+				warehouseId: grn.warehouseId,
+			});
+		} catch (error) {
+			console.error("GRN post-receipt stock side effects failed:", error);
 		}
-		emitToWarehouse(result.grn.warehouseId, "stock:updated", {
-			warehouseId: result.grn.warehouseId,
-		});
 	}
 
-	if (result.grn.requiresReview) {
-		const managers = await prisma.user.findMany({
-			where: {
-				role: UserRole.WAREHOUSE_MANAGER,
-				status: UserStatus.ACTIVE,
-				warehouses: { some: { warehouseId: result.grn.warehouseId } },
-			},
-			select: { id: true },
-		});
-
-		if (managers.length > 0) {
-			const { notifyUsers } = await import("../../utils/notifications.js");
-			await notifyUsers({
-				userIds: managers.map((manager) => manager.id),
-				type: "PURCHASE",
-				title: `GRN ${result.grn.grnNumber} requires review`,
-				message: `GRN ${result.grn.grnNumber} for ${result.grn.purchaseOrder.poNumber} recorded damaged or short items and requires Warehouse Manager review.`,
-				data: {
-					grnId: result.grn.id,
-					purchaseOrderId: result.grn.purchaseOrderId,
+	if (result.createdGrn.requiresReview) {
+		try {
+			const managers = await prisma.user.findMany({
+				where: {
+					role: UserRole.WAREHOUSE_MANAGER,
+					status: UserStatus.ACTIVE,
+					warehouses: { some: { warehouseId: grn.warehouseId } },
 				},
-			}).catch(() => undefined);
+				select: { id: true },
+			});
+
+			if (managers.length > 0) {
+				const { notifyUsers } = await import("../../utils/notifications.js");
+				const poNumber = refreshedGrn?.purchaseOrder.poNumber;
+				await notifyUsers({
+					userIds: managers.map((manager) => manager.id),
+					type: "PURCHASE",
+					title: `GRN ${grn.grnNumber} requires review`,
+					message: `GRN ${grn.grnNumber} for ${poNumber ?? "the purchase order"} recorded damaged or short items and requires Warehouse Manager review.`,
+					data: {
+						grnId: grn.id,
+						purchaseOrderId: grn.purchaseOrderId,
+					},
+				}).catch(() => undefined);
+			}
+		} catch (error) {
+			console.error("GRN review notification failed:", error);
 		}
 	}
 
-	return attachPutawaySummary(result.grn);
+	return attachPutawaySummary(grn);
 };
 
 const reviewGrn = async (
@@ -806,7 +834,7 @@ const putawayGrn = async (
 	const affectedProducts = new Set<string>();
 	let warehouseId = preview.warehouseId;
 
-	const result = await prisma.$transaction(async (tx) => {
+	await prisma.$transaction(async (tx) => {
 		const locked = await tx.$queryRaw<Array<{ id: string }>>`
 			SELECT id FROM "GRN" WHERE id = ${id} FOR UPDATE
 		`;
@@ -938,20 +966,29 @@ const putawayGrn = async (
 				affectedProducts.add(item.productId);
 			}
 		}
+	}, stockTransactionOptions);
 
-		return tx.gRN.findUnique({
+	const refreshed = await prisma.gRN
+		.findUnique({
 			where: { id },
 			include: grnInclude,
+		})
+		.catch((error) => {
+			console.error("Failed to load put-away GRN:", error);
+			return null;
 		});
-	});
 
-	for (const productId of affectedProducts) {
-		await refreshLowStockAlert(warehouseId, productId);
+	try {
+		for (const productId of affectedProducts) {
+			await refreshLowStockAlert(warehouseId, productId);
+		}
+
+		emitToWarehouse(warehouseId, "stock:updated", { warehouseId });
+	} catch (error) {
+		console.error("GRN post-putaway stock side effects failed:", error);
 	}
 
-	emitToWarehouse(warehouseId, "stock:updated", { warehouseId });
-
-	return result ? attachPutawaySummary(result) : result;
+	return refreshed ? attachPutawaySummary(refreshed) : refreshed;
 };
 
 export const grnService = {
