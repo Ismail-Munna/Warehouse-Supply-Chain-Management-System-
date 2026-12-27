@@ -38,9 +38,25 @@ export const constructStripeEvent = (rawBody: Buffer, signature: string) => {
 		);
 	}
 
-	return getStripe().webhooks.constructEvent(
-		rawBody,
-		signature,
-		config.stripe_webhook_secret,
-	);
+	try {
+		return getStripe().webhooks.constructEvent(
+			rawBody,
+			signature,
+			config.stripe_webhook_secret,
+		);
+	} catch (error) {
+		if (
+			error instanceof Error &&
+			error.name === "StripeSignatureVerificationError"
+		) {
+			console.error(
+				"[stripe] Webhook signature verification failed. Check that STRIPE_WEBHOOK_SECRET matches the signing secret for this endpoint.",
+			);
+			throw new AppError(
+				httpStatus.BAD_REQUEST,
+				"Invalid Stripe webhook signature",
+			);
+		}
+		throw error;
+	}
 };

@@ -49,9 +49,9 @@ const envSchema = z.object({
 	CLOUDINARY_CLOUD_NAME: z.string().default(""),
 	CLOUDINARY_API_KEY: z.string().default(""),
 	CLOUDINARY_API_SECRET: z.string().default(""),
-	STRIPE_SECRET_KEY: z.string().default(""),
-	STRIPE_PUBLISHABLE_KEY: z.string().default(""),
-	STRIPE_WEBHOOK_SECRET: z.string().default(""),
+	STRIPE_SECRET_KEY: z.string().trim().default(""),
+	STRIPE_PUBLISHABLE_KEY: z.string().trim().default(""),
+	STRIPE_WEBHOOK_SECRET: z.string().trim().default(""),
 	STRIPE_CURRENCY: z.string().trim().default("usd"),
 });
 
