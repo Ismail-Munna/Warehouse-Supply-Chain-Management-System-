@@ -59,9 +59,21 @@ const getFloor = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const listWarehouseOptions = catchAsync(
+	async (_req: Request, res: Response) => {
+		sendResponse(res, {
+			statusCode: httpStatus.OK,
+			success: true,
+			message: "Warehouse options retrieved successfully",
+			data: await warehouseService.listWarehouseOptions(),
+		});
+	},
+);
+
 export const warehouseController = {
 	getFloor,
 	listWarehouses,
+	listWarehouseOptions,
 	createWarehouse,
 	updateWarehouse,
 };

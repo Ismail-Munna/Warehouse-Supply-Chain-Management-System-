@@ -22,6 +22,19 @@ router.get(
 	warehouseController.listWarehouses,
 );
 
+router.get(
+	"/options",
+	auth(
+		UserRole.ADMIN,
+		UserRole.PURCHASE_MANAGER,
+		UserRole.WAREHOUSE_MANAGER,
+		UserRole.WAREHOUSE_STAFF,
+		UserRole.SALES_OFFICER,
+		UserRole.CUSTOMER,
+	),
+	warehouseController.listWarehouseOptions,
+);
+
 router.post(
 	"/",
 	auth(UserRole.ADMIN),
