@@ -197,7 +197,9 @@ const updateProduct = async (
 				"SKU cannot be changed once stock or documents exist for this product",
 			);
 		}
+		// A missing barcode can still be added, or the product could never be scanned.
 		if (
+			existing.barcode &&
 			payload.barcode !== undefined &&
 			(payload.barcode ?? null) !== existing.barcode
 		) {

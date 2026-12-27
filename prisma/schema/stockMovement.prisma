@@ -28,4 +28,5 @@ model StockMovement {
   @@index([warehouseId, productId, createdAt])
   @@index([referenceType, referenceId])
   @@index([type])
+  @@index([createdAt])
 }

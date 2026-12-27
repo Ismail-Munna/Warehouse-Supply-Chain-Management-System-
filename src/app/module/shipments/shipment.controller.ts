@@ -125,7 +125,21 @@ const returnShipment = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const shareLocation = catchAsync(async (req: Request, res: Response) => {
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Location shared",
+		data: await shipmentService.shareLocation(
+			req.params.id as string,
+			req.body,
+			requireUser(req),
+		),
+	});
+});
+
 export const shipmentController = {
+	shareLocation,
 	listShipments,
 	getShipment,
 	downloadChallan,

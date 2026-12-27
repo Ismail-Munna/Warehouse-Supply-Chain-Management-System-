@@ -11,10 +11,13 @@
     "postinstall": "prisma generate",
     "build": "prisma generate && tsup",
     "start": "node dist/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"tests/**/*.test.ts\"",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "seed:demo": "tsx src/scripts/seedDemo.ts",
     "ai:eval": "tsx src/scripts/evalAnomalies.ts",
+    "ai:eval:copilot": "tsx src/scripts/evalCopilot.ts",
     "test:llm": "tsx src/scripts/testLlm.ts"
   },
   "prisma": {

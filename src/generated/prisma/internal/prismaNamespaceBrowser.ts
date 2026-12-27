@@ -56,6 +56,7 @@ export const ModelName = {
   Anomaly: 'Anomaly',
   CopilotConversation: 'CopilotConversation',
   CopilotMessage: 'CopilotMessage',
+  AuditLog: 'AuditLog',
   Batch: 'Batch',
   Category: 'Category',
   Company: 'Company',
@@ -67,6 +68,7 @@ export const ModelName = {
   Location: 'Location',
   Notification: 'Notification',
   Payment: 'Payment',
+  PickScan: 'PickScan',
   Product: 'Product',
   PurchaseOrder: 'PurchaseOrder',
   PurchaseOrderItem: 'PurchaseOrderItem',
@@ -115,6 +117,8 @@ export const AgentRunScalarFieldEnum = {
   proposals: 'proposals',
   createdPoIds: 'createdPoIds',
   error: 'error',
+  promptTokens: 'promptTokens',
+  completionTokens: 'completionTokens',
   startedAt: 'startedAt',
   finishedAt: 'finishedAt'
 } as const
@@ -180,10 +184,31 @@ export const CopilotMessageScalarFieldEnum = {
   role: 'role',
   content: 'content',
   toolsUsed: 'toolsUsed',
+  model: 'model',
+  promptTokens: 'promptTokens',
+  completionTokens: 'completionTokens',
+  latencyMs: 'latencyMs',
   createdAt: 'createdAt'
 } as const
 
 export type CopilotMessageScalarFieldEnum = (typeof CopilotMessageScalarFieldEnum)[keyof typeof CopilotMessageScalarFieldEnum]
+
+
+export const AuditLogScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  userName: 'userName',
+  role: 'role',
+  method: 'method',
+  path: 'path',
+  entity: 'entity',
+  entityId: 'entityId',
+  action: 'action',
+  status: 'status',
+  createdAt: 'createdAt'
+} as const
+
+export type AuditLogScalarFieldEnum = (typeof AuditLogScalarFieldEnum)[keyof typeof AuditLogScalarFieldEnum]
 
 
 export const BatchScalarFieldEnum = {
@@ -380,6 +405,19 @@ export const PaymentScalarFieldEnum = {
 export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeof PaymentScalarFieldEnum]
 
 
+export const PickScanScalarFieldEnum = {
+  id: 'id',
+  salesOrderId: 'salesOrderId',
+  salesOrderItemId: 'salesOrderItemId',
+  quantity: 'quantity',
+  scannedById: 'scannedById',
+  idempotencyKey: 'idempotencyKey',
+  createdAt: 'createdAt'
+} as const
+
+export type PickScanScalarFieldEnum = (typeof PickScanScalarFieldEnum)[keyof typeof PickScanScalarFieldEnum]
+
+
 export const ProductScalarFieldEnum = {
   id: 'id',
   sku: 'sku',
@@ -520,6 +558,10 @@ export const ShipmentScalarFieldEnum = {
   returnCheckedById: 'returnCheckedById',
   returnNote: 'returnNote',
   version: 'version',
+  lastLatitude: 'lastLatitude',
+  lastLongitude: 'lastLongitude',
+  lastAccuracy: 'lastAccuracy',
+  lastLocationAt: 'lastLocationAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

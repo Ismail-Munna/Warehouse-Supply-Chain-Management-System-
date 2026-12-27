@@ -614,8 +614,7 @@ const getPutawaySuggestions = async (id: string, user: RequestUser) => {
 	await assertGrnScope(grn, user);
 
 	const pendingItems = grn.items.filter(
-		(item) =>
-			item.acceptedQuantity > 0 && !item.putawayAt && !item.locationId,
+		(item) => item.acceptedQuantity > 0 && !item.putawayAt && !item.locationId,
 	);
 
 	const bins = await prisma.location.findMany({
@@ -673,8 +672,7 @@ const getPutawaySuggestions = async (id: string, user: RequestUser) => {
 					Boolean(item.batchId) &&
 					stored.some(
 						(row) =>
-							row.productId === item.productId &&
-							row.batchId === item.batchId,
+							row.productId === item.productId && row.batchId === item.batchId,
 					);
 
 				let priority: number;

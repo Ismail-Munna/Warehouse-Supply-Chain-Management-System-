@@ -61,6 +61,12 @@ const chatSchema = z.object({
 	}),
 });
 
+const usageSchema = z.object({
+	query: z.object({
+		days: z.coerce.number().int().min(1).max(365).optional(),
+	}),
+});
+
 const listConversationsSchema = z.object({ query: z.object(pageQuery) });
 
 const idSchema = z.object({ params: idParams });
@@ -73,6 +79,7 @@ export const aiValidation = {
 	listAnomaliesSchema,
 	reviewAnomalySchema,
 	chatSchema,
+	usageSchema,
 	listConversationsSchema,
 	idSchema,
 };

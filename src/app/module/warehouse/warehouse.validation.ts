@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { uuidParam } from "../../utils/validation.js";
 
 const booleanQuery = z
 	.enum(["true", "false"])
@@ -54,7 +55,12 @@ const updateWarehouseSchema = z.object({
 	}),
 });
 
+const warehouseFloorSchema = z.object({
+	params: z.object({ id: uuidParam("warehouse") }),
+});
+
 export const warehouseValidation = {
+	warehouseFloorSchema,
 	listWarehousesSchema,
 	createWarehouseSchema,
 	updateWarehouseSchema,

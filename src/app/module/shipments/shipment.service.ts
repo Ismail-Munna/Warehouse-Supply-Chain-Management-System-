@@ -25,6 +25,7 @@ import type {
 	ProofInput,
 	RescheduleInput,
 	ReturnShipmentInput,
+	ShareLocationInput,
 	UpdateShipmentStatusInput,
 } from "./shipment.validation.js";
 
@@ -343,8 +344,7 @@ const buildChallanPdf = async (id: string, user: RequestUser) => {
 	for (const movement of movements) {
 		const batchNumber = movement.batch?.batchNumber ?? "";
 		const key = `${movement.batchId ?? ""}:${batchNumber}`;
-		const productBatches =
-			movementBatches.get(movement.productId) ?? new Map();
+		const productBatches = movementBatches.get(movement.productId) ?? new Map();
 		const existing = productBatches.get(key);
 		if (existing) {
 			existing.quantity += movement.quantity;
@@ -397,29 +397,26 @@ const buildChallanPdf = async (id: string, user: RequestUser) => {
 
 	const warehouse = shipment.salesOrder.warehouse;
 	const driver = shipment.driver;
-	const challanDate = (
-		shipment.dispatchedAt ?? shipment.createdAt
-	).toISOString().slice(0, 10);
-	const totalQuantity = itemRows.reduce(
-		(sum, row) => sum + row.quantity,
-		0,
-	);
+	const challanDate = (shipment.dispatchedAt ?? shipment.createdAt)
+		.toISOString()
+		.slice(0, 10);
+	const totalQuantity = itemRows.reduce((sum, row) => sum + row.quantity, 0);
 
 	const buffer = await generatePdfBuffer((doc) => {
 		doc
 			.font("Helvetica-Bold")
 			.fontSize(18)
 			.text(company?.name ?? "StockFlow");
-		doc.font("Helvetica").fontSize(9).text(company?.address ?? "");
+		doc
+			.font("Helvetica")
+			.fontSize(9)
+			.text(company?.address ?? "");
 		if (company?.phone || company?.email) {
 			doc.text([company?.phone, company?.email].filter(Boolean).join(" | "));
 		}
 		doc.moveDown();
 
-		doc
-			.font("Helvetica-Bold")
-			.fontSize(16)
-			.text("DELIVERY CHALLAN");
+		doc.font("Helvetica-Bold").fontSize(16).text("DELIVERY CHALLAN");
 		doc.font("Helvetica").fontSize(10);
 		doc.text(`Challan Number: ${shipment.challanNumber}`);
 		doc.text(`Order Number: ${shipment.salesOrder.orderNumber}`);
@@ -475,18 +472,13 @@ const buildChallanPdf = async (id: string, user: RequestUser) => {
 		}
 
 		doc.moveDown(3);
-		if (
-			doc.y + 60 >
-			doc.page.height - doc.page.margins.bottom
-		) {
+		if (doc.y + 60 > doc.page.height - doc.page.margins.bottom) {
 			doc.addPage();
 		}
 
 		const left = doc.page.margins.left;
 		const usableWidth =
-			doc.page.width -
-			doc.page.margins.left -
-			doc.page.margins.right;
+			doc.page.width - doc.page.margins.left - doc.page.margins.right;
 		const gap = 20;
 		const lineWidth = (usableWidth - gap * 2) / 3;
 		const signatureY = doc.y + 35;
@@ -517,6 +509,60 @@ const buildChallanPdf = async (id: string, user: RequestUser) => {
 		fileName: `${shipment.challanNumber}.pdf`,
 		buffer,
 	};
+};
+
+/** A driver's position is only kept while the delivery is under way. */
+const noPosition = {
+	lastLatitude: null,
+	lastLongitude: null,
+	lastAccuracy: null,
+	lastLocationAt: null,
+};
+
+const shareLocation = async (
+	id: string,
+	payload: ShareLocationInput,
+	user: RequestUser,
+) => {
+	const lastLocationAt = new Date();
+	const { count } = await prisma.shipment.updateMany({
+		where: {
+			id,
+			driverId: user.userId,
+			status: {
+				in: [
+					ShipmentStatus.DISPATCHED,
+					ShipmentStatus.IN_TRANSIT,
+					ShipmentStatus.OUT_FOR_DELIVERY,
+				],
+			},
+		},
+		data: {
+			lastLatitude: payload.latitude,
+			lastLongitude: payload.longitude,
+			lastAccuracy: payload.accuracy ?? null,
+			lastLocationAt,
+		},
+	});
+	if (count === 0) {
+		throw new AppError(
+			httpStatus.CONFLICT,
+			"You can share your location only during your own active deliveries",
+		);
+	}
+	const shipment = await prisma.shipment.findUniqueOrThrow({
+		where: { id },
+		select: { salesOrderId: true },
+	});
+	const position = {
+		shipmentId: id,
+		latitude: payload.latitude,
+		longitude: payload.longitude,
+		accuracy: payload.accuracy ?? null,
+		at: lastLocationAt,
+	};
+	emitToOrder(shipment.salesOrderId, "shipment:location", position);
+	return position;
 };
 
 const updateShipmentStatus = async (
@@ -597,7 +643,7 @@ const updateShipmentStatus = async (
 			data: {
 				status: payload.status,
 				...(payload.status === ShipmentStatus.FAILED
-					? { failureReason: payload.reason ?? null }
+					? { failureReason: payload.reason ?? null, ...noPosition }
 					: {}),
 				version: shipment.version + 1,
 			},
@@ -718,6 +764,7 @@ const uploadProof = async (
 				proofType: payload.proofType,
 				proofUrl: resolvedProofUrl,
 				receivedByName: payload.receivedByName ?? null,
+				...noPosition,
 				version: shipment.version + 1,
 			},
 		});
@@ -1187,6 +1234,7 @@ export const shipmentService = {
 	getShipmentById,
 	buildChallanPdf,
 	updateShipmentStatus,
+	shareLocation,
 	uploadProof,
 	rescheduleShipment,
 	returnShipment,

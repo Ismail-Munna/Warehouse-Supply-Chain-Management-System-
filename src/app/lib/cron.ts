@@ -1,8 +1,12 @@
 import cron from "node-cron";
 import config from "../config/index.js";
 import { anomalyService } from "../module/ai/anomaly.service.js";
-import { runScheduledRestock } from "../module/ai/restock.service.js";
+import {
+	closeStaleRuns,
+	runScheduledRestock,
+} from "../module/ai/restock.service.js";
 import { runExpiryAlerts } from "../utils/alerts.js";
+import { runOnce } from "../utils/runOnce.js";
 
 let started = false;
 
@@ -17,7 +21,9 @@ const scheduleIfEnabled = (
 		return;
 	}
 	cron.schedule(expression, () => {
-		job().catch((error) => console.error(`${name} job failed:`, error));
+		runOnce(name, job).catch((error) =>
+			console.error(`${name} job failed:`, error),
+		);
 	});
 };
 
@@ -27,7 +33,7 @@ export const startCronJobs = () => {
 
 	// Expiry alerts every 6 hours; also run once shortly after startup.
 	cron.schedule("0 */6 * * *", () => {
-		runExpiryAlerts().catch((error) =>
+		runOnce("Expiry alerts", runExpiryAlerts).catch((error) =>
 			console.error("Expiry alert job failed:", error),
 		);
 	});
@@ -37,6 +43,13 @@ export const startCronJobs = () => {
 			console.error("Expiry alert job failed:", error),
 		);
 	}, 5000);
+
+	// Agent runs cut short by a restart should not look busy forever.
+	cron.schedule("*/5 * * * *", () => {
+		closeStaleRuns().catch((error) =>
+			console.error("Closing stale agent runs failed:", error),
+		);
+	});
 
 	// AI jobs: nightly anomaly scan and morning Restock Agent run.
 	scheduleIfEnabled(config.ai_anomaly_cron, "Anomaly scan", () =>

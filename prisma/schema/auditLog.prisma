@@ -1,0 +1,19 @@
+// Who changed what. Written for every successful change made through the API.
+// Request bodies are not stored, so no passwords or personal details end up here.
+model AuditLog {
+  id        String    @id @default(uuid())
+  userId    String?
+  userName  String?   @db.VarChar(255)
+  role      UserRole?
+  method    String    @db.VarChar(10)
+  path      String    @db.VarChar(500)
+  entity    String    @db.VarChar(100)
+  entityId  String?   @db.VarChar(100)
+  action    String    @db.VarChar(100)
+  status    Int
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+}

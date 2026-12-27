@@ -133,9 +133,10 @@ Stock is always held in a bin. Putaway cannot exceed bin capacity. A location ho
 
 | Quantity | Meaning |
 |---|---|
-| On hand | Physically in the warehouse |
+| On hand | Good units physically in the warehouse |
+| Damaged | Damaged units held in a bin. Counted separately, never part of on hand |
 | Reserved | Promised to a sales order or approved transfer |
-| Available | On hand − reserved − expired or damaged |
+| Available | On hand − reserved. Expired batches count as 0 |
 | In transit | Sent between warehouses, not yet received |
 | Incoming | Ordered from suppliers, not yet received |
 
@@ -300,11 +301,19 @@ Reports: current stock, stock movement, dead stock (no sales in 90 days), expiry
 | Supplier performance | On-time and late deliveries by supplier |
 
 ```text
-forecast = average monthly sales of the last 3 complete months
-suggested order = max(0, forecast + safety stock − available − incoming)
+forecast = expected sales over the next 30 days
+suggested order = max(0, expected sales over (lead time + 30 days) + safety stock − available − incoming)
 ```
 
-Products with less than 3 months of history show "not enough data". The system never approves or sends an order by itself. The AI Restock Agent may create draft orders only (section 34).
+The forecast uses weekly sales (Dhaka days) for up to two years:
+
+- It tries a plain average, a fading trend and the same season last year, tests each on past weeks and uses a more complex one only when it is clearly more accurate.
+- Products that sell in fewer than half of the weeks use a longer average.
+- A single unusually large week is capped, so one bulk order does not raise every later order.
+- Demand in past Ramadans is compared with the normal weeks before them, and the difference is applied to coming Ramadan weeks.
+- Lead time is the supplier's measured time from order to receipt, or the promised time when there is no history.
+
+Each row also shows the method, a confidence level based on the past test, the recent change and the days of stock left. Products with less than 4 weeks of history show "not enough data". The system never approves or sends an order by itself. The AI Restock Agent may create draft orders only (section 34).
 
 ## 21. Media Storage
 
@@ -556,6 +565,11 @@ Access codes: **A** Admin, **PM** Purchase Manager, **WM** Warehouse Manager, **
 | GET | `/reports/sales` | A | Sales report |
 | GET | `/reports/:type/export` | Same as report | `format=xlsx` or `pdf` |
 | GET | `/forecasts` | A, PM | Order suggestions |
+| GET | `/dashboard/tasks` | All | What to do next |
+| GET | `/warehouses/:id/floor` | A, WM, WS | Bins, fullness and contents |
+| POST | `/shipments/:id/location` | D | Share position during a delivery |
+| GET | `/audit` | A | Activity log |
+| GET | `/ai/usage` | A | AI tokens and estimated cost |
 
 ### List Query Parameters
 
@@ -674,7 +688,7 @@ Product: rice (sack), Dhaka warehouse, reorder level 30.
 | Order A dispatched | 55 | 30 | 25 |
 | Transfer dispatched (30 in transit) | 25 | 0 | 25 |
 
-Forecast: sales of 100, 120 and 140 average 120. With safety stock 30, available 25 and incoming 0, the suggested order is **125 sacks**.
+Forecast: 120 sacks over the next 30 days, with a supplier lead time of 7 days (28 more sacks). With safety stock 30, available 25 and incoming 0, the suggested order is **153 sacks**.
 
 ## 32. Final Project Objective
 
@@ -690,7 +704,7 @@ The implementation must prioritise **business-rule correctness, data integrity, 
 
 ## 33. Out of Scope (First Version)
 
-Live GPS map, multiple companies, split shipments, returns after successful delivery, full accounting and native mobile apps.
+Turn-by-turn navigation, multiple companies, split shipments, returns after successful delivery, full accounting and native mobile apps.
 
 ## 34. AI Features
 
@@ -702,17 +716,21 @@ The AI works inside the API through any OpenAI-compatible model. It reads only d
 - Runs manually or on a schedule and may create `DRAFT` purchase orders. Another user must approve them.
 - Every run keeps its status, summary and steps.
 - Without a model, calculated suggestions still work and no drafts are created.
+- Steps appear live. If the model fails after creating drafts, those drafts are kept and approvers are notified.
 
 ### Stock Anomaly Detection (Admin, Warehouse Manager)
 
 - Uses statistics, so it works without a model. Runs manually or on a schedule.
 - Looks for unusual adjustments, after-hours activity, supplier quality problems, transfer losses and sales spikes.
 - Each finding shows severity, value at stake and reasons. It is reviewed as `CONFIRMED` or `FALSE_ALARM`.
+- A reviewed finding returns only if the loss at least doubles. Repeated false alarms make the next flag about the same subject harder to trigger.
+- Nobody reviews a finding about their own activity.
 - High-severity findings send a notification. A finding does not accuse any person.
 
 ### Ops Copilot (all internal roles except Driver)
 
 - Answers questions about operations in English or Bangla and shows what it looked up.
+- Answers are streamed and come with the records, charts and order suggestions behind them.
 - It is read-only, saves each user's conversations and hides cost data from roles not allowed to see it.
 - Without a model, it reports that it is unavailable.
 

@@ -15,19 +15,20 @@ export const isBatchExpired = (
 	return startOfTodayUtc(expiryDate).getTime() < startOfTodayUtc(now).getTime();
 };
 
+/**
+ * Stock that can be promised. On hand counts good units only: damaged returns
+ * and transfers are kept beside it in quantityDamaged and never enter on hand,
+ * so subtracting them here would remove good stock from sale.
+ */
 export const availableQuantity = (
 	row: {
 		quantityOnHand: number;
 		quantityReserved: number;
-		quantityDamaged: number;
 	},
 	expiryDate?: Date | null,
 ) => {
 	if (isBatchExpired(expiryDate)) return 0;
-	return Math.max(
-		0,
-		row.quantityOnHand - row.quantityReserved - row.quantityDamaged,
-	);
+	return Math.max(0, row.quantityOnHand - row.quantityReserved);
 };
 
 type LockedInventoryRow = {

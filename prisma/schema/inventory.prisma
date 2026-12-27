@@ -1,6 +1,8 @@
 // Stock is always held in a bin (locationId with type BIN).
-// available = quantityOnHand - quantityReserved - quantityDamaged - expired,
-// where expired is derived from the linked Batch.expiryDate.
+// quantityOnHand counts good units only. Damaged units are held beside it in
+// quantityDamaged and take up bin space, but are never part of on hand.
+// available = quantityOnHand - quantityReserved, or 0 once the linked
+// Batch.expiryDate has passed.
 // For non-batch products batchId is null; services must reuse the single row
 // per warehouse/location/product because Postgres treats NULLs as distinct
 // in the unique index.

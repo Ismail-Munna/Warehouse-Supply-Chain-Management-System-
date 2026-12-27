@@ -20,8 +20,22 @@ export type CopilotMessageModel = runtime.Types.Result.DefaultSelection<Prisma.$
 
 export type AggregateCopilotMessage = {
   _count: CopilotMessageCountAggregateOutputType | null
+  _avg: CopilotMessageAvgAggregateOutputType | null
+  _sum: CopilotMessageSumAggregateOutputType | null
   _min: CopilotMessageMinAggregateOutputType | null
   _max: CopilotMessageMaxAggregateOutputType | null
+}
+
+export type CopilotMessageAvgAggregateOutputType = {
+  promptTokens: number | null
+  completionTokens: number | null
+  latencyMs: number | null
+}
+
+export type CopilotMessageSumAggregateOutputType = {
+  promptTokens: number | null
+  completionTokens: number | null
+  latencyMs: number | null
 }
 
 export type CopilotMessageMinAggregateOutputType = {
@@ -29,6 +43,10 @@ export type CopilotMessageMinAggregateOutputType = {
   conversationId: string | null
   role: $Enums.CopilotRole | null
   content: string | null
+  model: string | null
+  promptTokens: number | null
+  completionTokens: number | null
+  latencyMs: number | null
   createdAt: Date | null
 }
 
@@ -37,6 +55,10 @@ export type CopilotMessageMaxAggregateOutputType = {
   conversationId: string | null
   role: $Enums.CopilotRole | null
   content: string | null
+  model: string | null
+  promptTokens: number | null
+  completionTokens: number | null
+  latencyMs: number | null
   createdAt: Date | null
 }
 
@@ -46,16 +68,36 @@ export type CopilotMessageCountAggregateOutputType = {
   role: number
   content: number
   toolsUsed: number
+  model: number
+  promptTokens: number
+  completionTokens: number
+  latencyMs: number
   createdAt: number
   _all: number
 }
 
+
+export type CopilotMessageAvgAggregateInputType = {
+  promptTokens?: true
+  completionTokens?: true
+  latencyMs?: true
+}
+
+export type CopilotMessageSumAggregateInputType = {
+  promptTokens?: true
+  completionTokens?: true
+  latencyMs?: true
+}
 
 export type CopilotMessageMinAggregateInputType = {
   id?: true
   conversationId?: true
   role?: true
   content?: true
+  model?: true
+  promptTokens?: true
+  completionTokens?: true
+  latencyMs?: true
   createdAt?: true
 }
 
@@ -64,6 +106,10 @@ export type CopilotMessageMaxAggregateInputType = {
   conversationId?: true
   role?: true
   content?: true
+  model?: true
+  promptTokens?: true
+  completionTokens?: true
+  latencyMs?: true
   createdAt?: true
 }
 
@@ -73,6 +119,10 @@ export type CopilotMessageCountAggregateInputType = {
   role?: true
   content?: true
   toolsUsed?: true
+  model?: true
+  promptTokens?: true
+  completionTokens?: true
+  latencyMs?: true
   createdAt?: true
   _all?: true
 }
@@ -115,6 +165,18 @@ export type CopilotMessageAggregateArgs<ExtArgs extends runtime.Types.Extensions
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: CopilotMessageAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: CopilotMessageSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: CopilotMessageMinAggregateInputType
@@ -145,6 +207,8 @@ export type CopilotMessageGroupByArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   _count?: CopilotMessageCountAggregateInputType | true
+  _avg?: CopilotMessageAvgAggregateInputType
+  _sum?: CopilotMessageSumAggregateInputType
   _min?: CopilotMessageMinAggregateInputType
   _max?: CopilotMessageMaxAggregateInputType
 }
@@ -155,8 +219,14 @@ export type CopilotMessageGroupByOutputType = {
   role: $Enums.CopilotRole
   content: string
   toolsUsed: runtime.JsonValue | null
+  model: string | null
+  promptTokens: number
+  completionTokens: number
+  latencyMs: number | null
   createdAt: Date
   _count: CopilotMessageCountAggregateOutputType | null
+  _avg: CopilotMessageAvgAggregateOutputType | null
+  _sum: CopilotMessageSumAggregateOutputType | null
   _min: CopilotMessageMinAggregateOutputType | null
   _max: CopilotMessageMaxAggregateOutputType | null
 }
@@ -185,6 +255,10 @@ export type CopilotMessageWhereInput = {
   role?: Prisma.EnumCopilotRoleFilter<"CopilotMessage"> | $Enums.CopilotRole
   content?: Prisma.StringFilter<"CopilotMessage"> | string
   toolsUsed?: Prisma.JsonNullableFilter<"CopilotMessage">
+  model?: Prisma.StringNullableFilter<"CopilotMessage"> | string | null
+  promptTokens?: Prisma.IntFilter<"CopilotMessage"> | number
+  completionTokens?: Prisma.IntFilter<"CopilotMessage"> | number
+  latencyMs?: Prisma.IntNullableFilter<"CopilotMessage"> | number | null
   createdAt?: Prisma.DateTimeFilter<"CopilotMessage"> | Date | string
   conversation?: Prisma.XOR<Prisma.CopilotConversationScalarRelationFilter, Prisma.CopilotConversationWhereInput>
 }
@@ -195,6 +269,10 @@ export type CopilotMessageOrderByWithRelationInput = {
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   toolsUsed?: Prisma.SortOrderInput | Prisma.SortOrder
+  model?: Prisma.SortOrderInput | Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   conversation?: Prisma.CopilotConversationOrderByWithRelationInput
 }
@@ -208,6 +286,10 @@ export type CopilotMessageWhereUniqueInput = Prisma.AtLeast<{
   role?: Prisma.EnumCopilotRoleFilter<"CopilotMessage"> | $Enums.CopilotRole
   content?: Prisma.StringFilter<"CopilotMessage"> | string
   toolsUsed?: Prisma.JsonNullableFilter<"CopilotMessage">
+  model?: Prisma.StringNullableFilter<"CopilotMessage"> | string | null
+  promptTokens?: Prisma.IntFilter<"CopilotMessage"> | number
+  completionTokens?: Prisma.IntFilter<"CopilotMessage"> | number
+  latencyMs?: Prisma.IntNullableFilter<"CopilotMessage"> | number | null
   createdAt?: Prisma.DateTimeFilter<"CopilotMessage"> | Date | string
   conversation?: Prisma.XOR<Prisma.CopilotConversationScalarRelationFilter, Prisma.CopilotConversationWhereInput>
 }, "id">
@@ -218,10 +300,16 @@ export type CopilotMessageOrderByWithAggregationInput = {
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   toolsUsed?: Prisma.SortOrderInput | Prisma.SortOrder
+  model?: Prisma.SortOrderInput | Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.CopilotMessageCountOrderByAggregateInput
+  _avg?: Prisma.CopilotMessageAvgOrderByAggregateInput
   _max?: Prisma.CopilotMessageMaxOrderByAggregateInput
   _min?: Prisma.CopilotMessageMinOrderByAggregateInput
+  _sum?: Prisma.CopilotMessageSumOrderByAggregateInput
 }
 
 export type CopilotMessageScalarWhereWithAggregatesInput = {
@@ -233,6 +321,10 @@ export type CopilotMessageScalarWhereWithAggregatesInput = {
   role?: Prisma.EnumCopilotRoleWithAggregatesFilter<"CopilotMessage"> | $Enums.CopilotRole
   content?: Prisma.StringWithAggregatesFilter<"CopilotMessage"> | string
   toolsUsed?: Prisma.JsonNullableWithAggregatesFilter<"CopilotMessage">
+  model?: Prisma.StringNullableWithAggregatesFilter<"CopilotMessage"> | string | null
+  promptTokens?: Prisma.IntWithAggregatesFilter<"CopilotMessage"> | number
+  completionTokens?: Prisma.IntWithAggregatesFilter<"CopilotMessage"> | number
+  latencyMs?: Prisma.IntNullableWithAggregatesFilter<"CopilotMessage"> | number | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"CopilotMessage"> | Date | string
 }
 
@@ -241,6 +333,10 @@ export type CopilotMessageCreateInput = {
   role: $Enums.CopilotRole
   content: string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: string | null
+  promptTokens?: number
+  completionTokens?: number
+  latencyMs?: number | null
   createdAt?: Date | string
   conversation: Prisma.CopilotConversationCreateNestedOneWithoutMessagesInput
 }
@@ -251,6 +347,10 @@ export type CopilotMessageUncheckedCreateInput = {
   role: $Enums.CopilotRole
   content: string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: string | null
+  promptTokens?: number
+  completionTokens?: number
+  latencyMs?: number | null
   createdAt?: Date | string
 }
 
@@ -259,6 +359,10 @@ export type CopilotMessageUpdateInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   conversation?: Prisma.CopilotConversationUpdateOneRequiredWithoutMessagesNestedInput
 }
@@ -269,6 +373,10 @@ export type CopilotMessageUncheckedUpdateInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -278,6 +386,10 @@ export type CopilotMessageCreateManyInput = {
   role: $Enums.CopilotRole
   content: string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: string | null
+  promptTokens?: number
+  completionTokens?: number
+  latencyMs?: number | null
   createdAt?: Date | string
 }
 
@@ -286,6 +398,10 @@ export type CopilotMessageUpdateManyMutationInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -295,6 +411,10 @@ export type CopilotMessageUncheckedUpdateManyInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -314,7 +434,17 @@ export type CopilotMessageCountOrderByAggregateInput = {
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   toolsUsed?: Prisma.SortOrder
+  model?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type CopilotMessageAvgOrderByAggregateInput = {
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrder
 }
 
 export type CopilotMessageMaxOrderByAggregateInput = {
@@ -322,6 +452,10 @@ export type CopilotMessageMaxOrderByAggregateInput = {
   conversationId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  model?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -330,7 +464,17 @@ export type CopilotMessageMinOrderByAggregateInput = {
   conversationId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  model?: Prisma.SortOrder
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type CopilotMessageSumOrderByAggregateInput = {
+  promptTokens?: Prisma.SortOrder
+  completionTokens?: Prisma.SortOrder
+  latencyMs?: Prisma.SortOrder
 }
 
 export type CopilotMessageCreateNestedManyWithoutConversationInput = {
@@ -379,11 +523,23 @@ export type EnumCopilotRoleFieldUpdateOperationsInput = {
   set?: $Enums.CopilotRole
 }
 
+export type NullableIntFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
 export type CopilotMessageCreateWithoutConversationInput = {
   id?: string
   role: $Enums.CopilotRole
   content: string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: string | null
+  promptTokens?: number
+  completionTokens?: number
+  latencyMs?: number | null
   createdAt?: Date | string
 }
 
@@ -392,6 +548,10 @@ export type CopilotMessageUncheckedCreateWithoutConversationInput = {
   role: $Enums.CopilotRole
   content: string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: string | null
+  promptTokens?: number
+  completionTokens?: number
+  latencyMs?: number | null
   createdAt?: Date | string
 }
 
@@ -430,6 +590,10 @@ export type CopilotMessageScalarWhereInput = {
   role?: Prisma.EnumCopilotRoleFilter<"CopilotMessage"> | $Enums.CopilotRole
   content?: Prisma.StringFilter<"CopilotMessage"> | string
   toolsUsed?: Prisma.JsonNullableFilter<"CopilotMessage">
+  model?: Prisma.StringNullableFilter<"CopilotMessage"> | string | null
+  promptTokens?: Prisma.IntFilter<"CopilotMessage"> | number
+  completionTokens?: Prisma.IntFilter<"CopilotMessage"> | number
+  latencyMs?: Prisma.IntNullableFilter<"CopilotMessage"> | number | null
   createdAt?: Prisma.DateTimeFilter<"CopilotMessage"> | Date | string
 }
 
@@ -438,6 +602,10 @@ export type CopilotMessageCreateManyConversationInput = {
   role: $Enums.CopilotRole
   content: string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: string | null
+  promptTokens?: number
+  completionTokens?: number
+  latencyMs?: number | null
   createdAt?: Date | string
 }
 
@@ -446,6 +614,10 @@ export type CopilotMessageUpdateWithoutConversationInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -454,6 +626,10 @@ export type CopilotMessageUncheckedUpdateWithoutConversationInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -462,6 +638,10 @@ export type CopilotMessageUncheckedUpdateManyWithoutConversationInput = {
   role?: Prisma.EnumCopilotRoleFieldUpdateOperationsInput | $Enums.CopilotRole
   content?: Prisma.StringFieldUpdateOperationsInput | string
   toolsUsed?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  promptTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  completionTokens?: Prisma.IntFieldUpdateOperationsInput | number
+  latencyMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -473,6 +653,10 @@ export type CopilotMessageSelect<ExtArgs extends runtime.Types.Extensions.Intern
   role?: boolean
   content?: boolean
   toolsUsed?: boolean
+  model?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
+  latencyMs?: boolean
   createdAt?: boolean
   conversation?: boolean | Prisma.CopilotConversationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["copilotMessage"]>
@@ -483,6 +667,10 @@ export type CopilotMessageSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   role?: boolean
   content?: boolean
   toolsUsed?: boolean
+  model?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
+  latencyMs?: boolean
   createdAt?: boolean
   conversation?: boolean | Prisma.CopilotConversationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["copilotMessage"]>
@@ -493,6 +681,10 @@ export type CopilotMessageSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   role?: boolean
   content?: boolean
   toolsUsed?: boolean
+  model?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
+  latencyMs?: boolean
   createdAt?: boolean
   conversation?: boolean | Prisma.CopilotConversationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["copilotMessage"]>
@@ -503,10 +695,14 @@ export type CopilotMessageSelectScalar = {
   role?: boolean
   content?: boolean
   toolsUsed?: boolean
+  model?: boolean
+  promptTokens?: boolean
+  completionTokens?: boolean
+  latencyMs?: boolean
   createdAt?: boolean
 }
 
-export type CopilotMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversationId" | "role" | "content" | "toolsUsed" | "createdAt", ExtArgs["result"]["copilotMessage"]>
+export type CopilotMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversationId" | "role" | "content" | "toolsUsed" | "model" | "promptTokens" | "completionTokens" | "latencyMs" | "createdAt", ExtArgs["result"]["copilotMessage"]>
 export type CopilotMessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.CopilotConversationDefaultArgs<ExtArgs>
 }
@@ -528,6 +724,10 @@ export type $CopilotMessagePayload<ExtArgs extends runtime.Types.Extensions.Inte
     role: $Enums.CopilotRole
     content: string
     toolsUsed: runtime.JsonValue | null
+    model: string | null
+    promptTokens: number
+    completionTokens: number
+    latencyMs: number | null
     createdAt: Date
   }, ExtArgs["result"]["copilotMessage"]>
   composites: {}
@@ -958,6 +1158,10 @@ export interface CopilotMessageFieldRefs {
   readonly role: Prisma.FieldRef<"CopilotMessage", 'CopilotRole'>
   readonly content: Prisma.FieldRef<"CopilotMessage", 'String'>
   readonly toolsUsed: Prisma.FieldRef<"CopilotMessage", 'Json'>
+  readonly model: Prisma.FieldRef<"CopilotMessage", 'String'>
+  readonly promptTokens: Prisma.FieldRef<"CopilotMessage", 'Int'>
+  readonly completionTokens: Prisma.FieldRef<"CopilotMessage", 'Int'>
+  readonly latencyMs: Prisma.FieldRef<"CopilotMessage", 'Int'>
   readonly createdAt: Prisma.FieldRef<"CopilotMessage", 'DateTime'>
 }
     

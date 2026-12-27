@@ -1,5 +1,6 @@
 import {
 	AIMessage,
+	type AIMessageChunk,
 	type BaseMessage,
 	HumanMessage,
 	SystemMessage,
@@ -10,6 +11,8 @@ import httpStatus from "http-status";
 import type * as z from "zod";
 import config from "../config/index.js";
 import { AppError } from "../errors/AppError.js";
+import type { Block } from "./blocks.js";
+import { fitResult } from "./fitResult.js";
 
 /**
  * Thin wrapper around any OpenAI-compatible chat completions API. All numbers
@@ -55,6 +58,9 @@ export type AiTool<TArgs = unknown> = {
 	/** Zod schema that validates the model's arguments before running. */
 	schema: z.ZodType<TArgs>;
 	run: (args: TArgs) => Promise<unknown>;
+	/** Turns the result into something the app can draw: records or a chart. */
+	// biome-ignore lint/suspicious/noExplicitAny: each tool knows its own result
+	block?: (result: any, args: TArgs) => Block | null;
 };
 
 export const defineTool = <TArgs>(tool: AiTool<TArgs>) =>
@@ -66,21 +72,17 @@ export type ToolTraceEntry = {
 	ok: boolean;
 	result?: unknown;
 	error?: string;
+	block?: Block;
 };
+
+export type TokenUsage = { promptTokens: number; completionTokens: number };
 
 export type ToolLoopResult = {
 	finalText: string;
 	trace: ToolTraceEntry[];
 	toolCalls: number;
 	stoppedByLimit: boolean;
-};
-
-const MAX_TOOL_RESULT_CHARS = 12000;
-
-const serialiseResult = (value: unknown) => {
-	const text = JSON.stringify(value ?? null);
-	if (text.length <= MAX_TOOL_RESULT_CHARS) return text;
-	return `${text.slice(0, MAX_TOOL_RESULT_CHARS)}... [truncated]`;
+	usage: TokenUsage;
 };
 
 /**
@@ -96,8 +98,17 @@ export const runToolLoop = async (options: {
 	maxToolCalls: number;
 	onToolCall?: (entry: ToolTraceEntry) => Promise<void> | void;
 	onThought?: (text: string) => Promise<void> | void;
+	/** Set to receive the answer piece by piece while it is written. */
+	onToken?: (text: string) => void;
+	onToolStart?: (tool: string, args: unknown) => void;
+	/** Called after every model reply with the total so far. */
+	onUsage?: (usage: TokenUsage) => void;
+	signal?: AbortSignal;
+	/** Replaces the configured model, for tests. */
+	model?: ChatOpenAI;
 }): Promise<ToolLoopResult> => {
-	const model = createChatModel();
+	const model = options.model ?? createChatModel();
+	const usage: TokenUsage = { promptTokens: 0, completionTokens: 0 };
 	const toolMap = new Map(options.tools.map((tool) => [tool.name, tool]));
 	const bound = model.bindTools(
 		options.tools.map((tool) => ({
@@ -119,18 +130,45 @@ export const runToolLoop = async (options: {
 	const trace: ToolTraceEntry[] = [];
 	let toolCalls = 0;
 
+	const ask = async (target: Pick<ChatOpenAI, "invoke" | "stream">) => {
+		const settings = { signal: options.signal };
+		let reply: AIMessage | AIMessageChunk;
+		if (options.onToken) {
+			let whole: AIMessageChunk | undefined;
+			for await (const chunk of await target.stream(messages, settings)) {
+				whole = whole ? whole.concat(chunk) : chunk;
+				const piece = rawText(chunk.content);
+				if (piece) options.onToken(piece);
+			}
+			if (!whole) throw new Error("The model sent an empty reply.");
+			reply = whole;
+		} else {
+			reply = await target.invoke(messages, settings);
+		}
+		usage.promptTokens += reply.usage_metadata?.input_tokens ?? 0;
+		usage.completionTokens += reply.usage_metadata?.output_tokens ?? 0;
+		options.onUsage?.({ ...usage });
+		return reply;
+	};
+
 	// Hard upper bound on model turns as a second safety net.
 	for (let turn = 0; turn < options.maxToolCalls + 3; turn++) {
 		const budgetLeft = options.maxToolCalls - toolCalls;
-		const response = (await (budgetLeft > 0
-			? bound.invoke(messages)
-			: model.invoke(messages))) as AIMessage;
+		const response = await ask(
+			budgetLeft > 0 ? (bound as unknown as ChatOpenAI) : model,
+		);
 
 		const text = contentToText(response.content);
 		const calls = response.tool_calls ?? [];
 
 		if (calls.length === 0) {
-			return { finalText: text, trace, toolCalls, stoppedByLimit: false };
+			return {
+				finalText: text,
+				trace,
+				toolCalls,
+				stoppedByLimit: false,
+				usage,
+			};
 		}
 
 		if (text && options.onThought) await options.onThought(text);
@@ -150,6 +188,7 @@ export const runToolLoop = async (options: {
 			}
 
 			toolCalls++;
+			options.onToolStart?.(call.name, call.args);
 			const entry = await executeTool(toolMap, call.name, call.args);
 			trace.push(entry);
 			if (options.onToolCall) await options.onToolCall(entry);
@@ -158,8 +197,8 @@ export const runToolLoop = async (options: {
 				new ToolMessage({
 					tool_call_id: callId,
 					content: entry.ok
-						? serialiseResult(entry.result)
-						: serialiseResult({ error: entry.error }),
+						? fitResult(entry.result)
+						: fitResult({ error: entry.error }),
 				}),
 			);
 		}
@@ -173,12 +212,13 @@ export const runToolLoop = async (options: {
 		}
 	}
 
-	const final = (await model.invoke(messages)) as AIMessage;
+	const final = await ask(model);
 	return {
 		finalText: contentToText(final.content),
 		trace,
 		toolCalls,
 		stoppedByLimit: true,
+		usage,
 	};
 };
 
@@ -206,7 +246,8 @@ const executeTool = async (
 
 	try {
 		const result = await tool.run(parsed.data);
-		return { tool: name, args: parsed.data, ok: true, result };
+		const block = tool.block?.(result, parsed.data) ?? undefined;
+		return { tool: name, args: parsed.data, ok: true, result, block };
 	} catch (error) {
 		return {
 			tool: name,
@@ -217,8 +258,11 @@ const executeTool = async (
 	}
 };
 
-export const contentToText = (content: AIMessage["content"]) => {
-	if (typeof content === "string") return content.trim();
+export const contentToText = (content: AIMessage["content"]) =>
+	rawText(content).trim();
+
+const rawText = (content: AIMessage["content"]) => {
+	if (typeof content === "string") return content;
 	if (!Array.isArray(content)) return "";
 	return content
 		.map((part) =>
@@ -228,8 +272,7 @@ export const contentToText = (content: AIMessage["content"]) => {
 					? part.text
 					: "",
 		)
-		.join("")
-		.trim();
+		.join("");
 };
 
 export { AIMessage, HumanMessage };

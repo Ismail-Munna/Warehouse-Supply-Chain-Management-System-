@@ -67,6 +67,11 @@ export type CopilotConversation = Prisma.CopilotConversationModel
  */
 export type CopilotMessage = Prisma.CopilotMessageModel
 /**
+ * Model AuditLog
+ * 
+ */
+export type AuditLog = Prisma.AuditLogModel
+/**
  * Model Batch
  * 
  */
@@ -121,6 +126,11 @@ export type Notification = Prisma.NotificationModel
  * 
  */
 export type Payment = Prisma.PaymentModel
+/**
+ * Model PickScan
+ * 
+ */
+export type PickScan = Prisma.PickScanModel
 /**
  * Model Product
  * 
