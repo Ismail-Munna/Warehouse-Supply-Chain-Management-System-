@@ -10,10 +10,21 @@ const pool = new pg.Pool({
 const adapter = new PrismaPg(pool);
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
+/**
+ * Remote/hosted Postgres can be slow enough that stock transactions (GRN,
+ * putaway, dispatch, ...) exceed Prisma's 5s default interactive transaction
+ * timeout. Allow up to 30s so valid operations are not rolled back mid-commit.
+ */
+export const stockTransactionOptions = {
+	maxWait: 10_000,
+	timeout: 30_000,
+};
+
 export const prisma =
 	globalForPrisma.prisma ??
 	new PrismaClient({
 		adapter,
+		transactionOptions: stockTransactionOptions,
 	});
 
 if (process.env.NODE_ENV !== "production") {

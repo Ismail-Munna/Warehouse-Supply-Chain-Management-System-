@@ -19,7 +19,7 @@ const getPrismaCode = (err: unknown): string | undefined => {
 
 export const globalErrorHandler = (
 	err: unknown,
-	_req: Request,
+	req: Request,
 	res: Response,
 	_next: NextFunction,
 ) => {
@@ -65,6 +65,15 @@ export const globalErrorHandler = (
 				statusCode = httpStatus.BAD_REQUEST;
 				message = "Invalid relation reference";
 				errorSources = [{ path: "database", message }];
+			} else if (prismaCode === "P2028" || prismaCode === "P2024") {
+				statusCode = httpStatus.SERVICE_UNAVAILABLE;
+				message = "The operation took too long to complete. Please try again.";
+				errorSources = [{ path: "database", message }];
+			} else if (prismaCode === "P2034") {
+				statusCode = httpStatus.CONFLICT;
+				message =
+					"The record was updated by another request. Please refresh and try again.";
+				errorSources = [{ path: "database", message }];
 			} else {
 				message = err.message || message;
 				errorSources = [{ path: "", message }];
@@ -72,6 +81,19 @@ export const globalErrorHandler = (
 		}
 	} else {
 		errorSources = [{ path: "", message }];
+	}
+
+	if (statusCode >= 500) {
+		console.error("[globalErrorHandler]", {
+			method: req.method,
+			path: req.originalUrl,
+			statusCode,
+			prismaCode: getPrismaCode(err),
+			error:
+				err instanceof Error
+					? { name: err.name, message: err.message, stack: err.stack }
+					: err,
+		});
 	}
 
 	res.status(statusCode).json({
