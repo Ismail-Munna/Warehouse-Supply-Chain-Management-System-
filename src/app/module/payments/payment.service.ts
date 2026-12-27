@@ -377,8 +377,13 @@ const createStripeCheckout = async (
 	getStripe();
 
 	const payment = await prisma.$transaction(async (tx) => {
-		await tx.$queryRaw`
-			SELECT pg_advisory_xact_lock(hashtext(${`stripe-payment:${invoice.id}`})::bigint)
+		// pg_advisory_xact_lock returns PostgreSQL `void`, which the Prisma pg
+		// adapter cannot deserialize. Select a supported integer column from a
+		// subquery so the lock is still acquired inside this transaction.
+		await tx.$queryRaw<Array<{ locked: number }>>`
+			SELECT 1 AS locked FROM (
+				SELECT pg_advisory_xact_lock(hashtext(${`stripe-payment:${invoice.id}`})::bigint)
+			) AS lock
 		`;
 
 		const locked = await tx.$queryRaw<Array<{ id: string }>>`
