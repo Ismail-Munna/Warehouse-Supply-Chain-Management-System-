@@ -96,26 +96,28 @@ const validatePaymentAmount = (amount: number, outstanding: number) => {
 };
 
 const getInvoiceForPayment = async (invoiceId: string, user: RequestUser) => {
-	const invoice = await prisma.invoice.findUnique({
-		where: { id: invoiceId },
-		select: {
-			id: true,
-			invoiceNumber: true,
-			status: true,
-			totalAmount: true,
-			paidAmount: true,
-			refundRequired: true,
-			customerId: true,
-			salesOrderId: true,
-			customer: {
-				select: {
-					id: true,
-					name: true,
-					userId: true,
-					user: { select: { id: true, name: true, email: true } },
-				},
+	const invoiceSelect = {
+		id: true,
+		invoiceNumber: true,
+		status: true,
+		totalAmount: true,
+		paidAmount: true,
+		refundRequired: true,
+		customerId: true,
+		salesOrderId: true,
+		customer: {
+			select: {
+				id: true,
+				name: true,
+				userId: true,
+				user: { select: { id: true, name: true, email: true } },
 			},
 		},
+	} satisfies Prisma.InvoiceSelect;
+
+	const invoice = await prisma.invoice.findUnique({
+		where: { id: invoiceId },
+		select: invoiceSelect,
 	});
 
 	if (!invoice) {
@@ -130,6 +132,14 @@ const getInvoiceForPayment = async (invoiceId: string, user: RequestUser) => {
 			httpStatus.FORBIDDEN,
 			"You do not have access to this invoice",
 		);
+	}
+
+	if (await reconcilePendingStripePayments(invoice.id)) {
+		const refreshed = await prisma.invoice.findUnique({
+			where: { id: invoice.id },
+			select: invoiceSelect,
+		});
+		if (refreshed) return refreshed;
 	}
 
 	return invoice;
@@ -928,6 +938,120 @@ const failStripePayment = async (input: {
 	});
 
 	return { handled: true as const };
+};
+
+const reconcilePendingStripePayments = async (invoiceId: string) => {
+	if (!isStripeConfigured()) return false;
+
+	const pendingPayments = await prisma.payment.findMany({
+		where: {
+			invoiceId,
+			method: PaymentMethod.STRIPE,
+			status: PaymentStatus.PENDING,
+		},
+		select: {
+			id: true,
+			stripeCheckoutSessionId: true,
+			stripePaymentIntentId: true,
+		},
+	});
+
+	if (pendingPayments.length === 0) return false;
+
+	let reconciled = false;
+
+	for (const payment of pendingPayments) {
+		try {
+			if (payment.stripeCheckoutSessionId) {
+				const session = await getStripe().checkout.sessions.retrieve(
+					payment.stripeCheckoutSessionId,
+					{ expand: ["payment_intent"] },
+				);
+
+				if (
+					session.payment_status === "paid" ||
+					session.payment_status === "no_payment_required"
+				) {
+					const outcome = await settleStripePayment({
+						paymentId: payment.id,
+						sessionId: session.id,
+						paymentIntentId: stripeId(session.payment_intent),
+					});
+					reconciled = reconciled || outcome.handled;
+					continue;
+				}
+
+				if (session.status === "expired") {
+					await failStripePayment({
+						paymentId: payment.id,
+						sessionId: session.id,
+						reason: "Stripe Checkout session expired",
+					});
+					reconciled = true;
+					continue;
+				}
+
+				const intent =
+					typeof session.payment_intent === "string"
+						? await getStripe().paymentIntents.retrieve(session.payment_intent)
+						: session.payment_intent;
+
+				if (intent?.status === "succeeded") {
+					const outcome = await settleStripePayment({
+						paymentId: payment.id,
+						sessionId: session.id,
+						paymentIntentId: intent.id,
+						chargeId: stripeId(intent.latest_charge),
+					});
+					reconciled = reconciled || outcome.handled;
+					continue;
+				}
+
+				if (intent?.status === "canceled") {
+					await failStripePayment({
+						paymentId: payment.id,
+						paymentIntentId: intent.id,
+						reason: "Stripe payment intent was canceled",
+					});
+					reconciled = true;
+				}
+				continue;
+			}
+
+			if (payment.stripePaymentIntentId) {
+				const intent = await getStripe().paymentIntents.retrieve(
+					payment.stripePaymentIntentId,
+				);
+
+				if (intent.status === "succeeded") {
+					const outcome = await settleStripePayment({
+						paymentId: payment.id,
+						paymentIntentId: intent.id,
+						chargeId: stripeId(intent.latest_charge),
+					});
+					reconciled = reconciled || outcome.handled;
+				} else if (intent.status === "canceled") {
+					await failStripePayment({
+						paymentId: payment.id,
+						paymentIntentId: intent.id,
+						reason: "Stripe payment intent was canceled",
+					});
+					reconciled = true;
+				}
+			}
+		} catch (error) {
+			const code =
+				error instanceof Error ? (error as { code?: unknown }).code : undefined;
+			if (code === "resource_missing") continue;
+			console.error(
+				"[stripe] Failed to reconcile pending payment",
+				payment.id,
+				error,
+			);
+		}
+	}
+
+	return reconciled;
 };
 
 const handleStripeWebhook = async (rawBody: Buffer, signature: string) => {
