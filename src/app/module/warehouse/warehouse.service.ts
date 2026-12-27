@@ -114,8 +114,20 @@ const updateWarehouse = async (id: string, payload: UpdateWarehouseInput) => {
 	});
 };
 
+/**
+ * Names of every active warehouse, for choosing a transfer destination or a
+ * customer's fulfilment warehouse. Holds no stock data, so it is not scoped.
+ */
+const listWarehouseOptions = () =>
+	prisma.warehouse.findMany({
+		where: { isActive: true },
+		select: { id: true, name: true, code: true, city: true },
+		orderBy: { name: "asc" },
+	});
+
 export const warehouseService = {
 	listWarehouses,
+	listWarehouseOptions,
 	createWarehouse,
 	updateWarehouse,
 };
